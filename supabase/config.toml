@@ -8,8 +8,8 @@ enabled = true
 sql_paths = ["./seed.sql"]
 
 [auth]
-site_url = "https://playround-web.vercel.app"
-additional_redirect_urls = ["http://localhost:3000/auth/confirmar", "https://playround-web.vercel.app/auth/confirmar"]
+site_url = "https://playround-web-hwuw.vercel.app"
+additional_redirect_urls = ["http://localhost:3000/auth/confirmar", "https://playround-web-hwuw.vercel.app/auth/confirmar"]
 
 [auth.email]
 otp_expiry = 900
