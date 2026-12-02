@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/plus-jakarta-sans/800.css";
+
+:root {
+  --fundo: #ffffff;
+  --superficie: #f4f4f5;
+  --linha: #e4e4e7;
+  --texto: #0a0a0b;
+  --texto-2: #6b6b73;
+  --acao: #c2410c;
+  --erro: #dc2626;
+  --pendente: #b45309;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #0a0a0b;
+    --superficie: #17171a;
+    --linha: #27272a;
+    --texto: #fafafa;
+    --texto-2: #a1a1aa;
+    --acao: #c2410c;
+    --erro: #f87171;
+    --pendente: #fbbf24;
+  }
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-linha: var(--linha);
+  --color-texto: var(--texto);
+  --color-texto-2: var(--texto-2);
+  --color-acao: var(--acao);
+  --color-erro: var(--erro);
+  --color-pendente: var(--pendente);
+  --color-time-a: #2563eb;
+  --color-time-b: #0f766e;
+  --color-time-c: #7c3aed;
+  --color-time-d: #a16207;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --radius-campo: 8px;
+  --radius-bloco: 10px;
+}
+
+html,
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+select,
+textarea,
+button {
+  font: inherit;
+}

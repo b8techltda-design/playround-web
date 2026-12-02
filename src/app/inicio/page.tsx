@@ -1,0 +1,52 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { pessoaDaSessao } from "@/lib/sessao";
+import { buscarPessoa } from "@/lib/pessoas";
+import { proximosJogos } from "@/lib/jogos";
+import { ROTULO_STATUS } from "@/lib/encontros";
+import { dataCurta, faixaHorario } from "@/lib/datas";
+import { Bloco, LinkBotao, Status, Topo } from "@/components/ui";
+import { BotaoSair } from "@/components/BotaoSair";
+
+export const metadata: Metadata = { title: "Próximo jogo" };
+export const dynamic = "force-dynamic";
+
+// "Próximo jogo": só leitura nesta etapa (confirmação de presença vem no Comando 02).
+export default async function Inicio() {
+  const pessoaId = await pessoaDaSessao();
+  const pessoa = pessoaId ? await buscarPessoa(pessoaId) : null;
+  if (!pessoa) redirect("/");
+  const jogos = await proximosJogos(pessoa.id);
+  const organiza = jogos.some((j) => j.papel === "organizacao");
+  return (
+    <main>
+      <Topo><BotaoSair /></Topo>
+      <p className="text-texto-2">Olá, {pessoa.nome.split(" ")[0]}</p>
+      <h1 className="mb-6 mt-1 text-2xl font-bold tracking-tight">Próximo jogo</h1>
+      {jogos.length === 0 && <Bloco><p className="text-texto-2">Você ainda não participa de nenhum grupo.</p></Bloco>}
+      <ul className="space-y-3">
+        {jogos.map(({ grupo, encontro }) => (
+          <li key={grupo.id}>
+            <Bloco>
+              <p className="text-sm font-medium text-texto-2">{grupo.nome}</p>
+              {encontro ? (
+                <>
+                  <p className="mt-1 text-xl font-bold">{dataCurta(encontro.data)}</p>
+                  <p className="text-lg">{faixaHorario(encontro.hora_inicio, encontro.hora_fim)}</p>
+                  {encontro.local && <p className="text-texto-2">{encontro.local.nome}</p>}
+                  <div className="mt-2"><Status status={encontro.status} rotulo={ROTULO_STATUS[encontro.status]} /></div>
+                  {encontro.status === "cancelado" && encontro.motivo_cancelamento && (
+                    <p className="mt-1 text-sm">Motivo: {encontro.motivo_cancelamento}</p>
+                  )}
+                </>
+              ) : (
+                <p className="mt-1 text-texto-2">Nenhum encontro agendado.</p>
+              )}
+            </Bloco>
+          </li>
+        ))}
+      </ul>
+      {organiza && <div className="mt-8"><LinkBotao href="/org" variante="secundario">Gestão do grupo</LinkBotao></div>}
+    </main>
+  );
+}

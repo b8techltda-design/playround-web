@@ -1,0 +1,105 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Botao, Campo, Erro, Selecao } from "./ui";
+import { enviar } from "./enviar";
+
+const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+// Criar grupo em no máximo três telas.
+export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: string }[] }) {
+  const router = useRouter();
+  const [passo, setPasso] = useState(1);
+  const [nome, setNome] = useState("");
+  const [modalidadeId, setModalidadeId] = useState(modalidades[0]?.id ?? "");
+  const [joga, setJoga] = useState<boolean | null>(null);
+  const [quadra, setQuadra] = useState("");
+  const [endereco, setEndereco] = useState("");
+  const [diaSemana, setDiaSemana] = useState(3);
+  const [horaInicio, setHoraInicio] = useState("20:00");
+  const [horaFim, setHoraFim] = useState("22:00");
+  const [erro, setErro] = useState<string>();
+  const [enviando, setEnviando] = useState(false);
+
+  function avancar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(undefined);
+    if (passo === 1 && !nome.trim()) return setErro("Dê um nome ao grupo.");
+    if (passo === 2 && joga === null) return setErro("Escolha uma opção.");
+    if (passo < 3) return setPasso(passo + 1);
+    criar();
+  }
+
+  async function criar() {
+    if (horaFim <= horaInicio) return setErro("O fim precisa ser depois do início.");
+    setEnviando(true);
+    const r = await enviar("/api/org/grupos", "POST", { nome, modalidadeId, joga, quadra, endereco, diaSemana, horaInicio, horaFim });
+    if (!r.ok) {
+      setEnviando(false);
+      return setErro(r.erro);
+    }
+    router.replace(`/org/grupos/${r.dados?.id}`);
+  }
+
+  return (
+    <form onSubmit={avancar} className="space-y-5">
+      <p className="text-sm font-medium text-texto-2">Passo {passo} de 3</p>
+
+      {passo === 1 && (
+        <>
+          <h1 className="text-2xl font-bold tracking-tight">Seu grupo</h1>
+          <Campo rotulo="Nome do grupo" placeholder="Vôlei de quarta" value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} autoFocus />
+          <Selecao rotulo="Modalidade" value={modalidadeId} onChange={(e) => setModalidadeId(e.target.value)}>
+            {modalidades.map((m) => (
+              <option key={m.id} value={m.id}>{m.nome}</option>
+            ))}
+          </Selecao>
+        </>
+      )}
+
+      {passo === 2 && (
+        <>
+          <h1 className="text-2xl font-bold tracking-tight">Você também vai jogar?</h1>
+          <div className="grid grid-cols-2 gap-3">
+            {[{ v: true, t: "Sim" }, { v: false, t: "Não" }].map((o) => (
+              <button
+                key={o.t}
+                type="button"
+                onClick={() => setJoga(o.v)}
+                aria-pressed={joga === o.v}
+                className={`min-h-14 rounded-campo text-base font-semibold ${joga === o.v ? "bg-texto text-fundo" : "bg-superficie text-texto"}`}
+              >
+                {o.t}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {passo === 3 && (
+        <>
+          <h1 className="text-2xl font-bold tracking-tight">Quadra e horário</h1>
+          <Campo rotulo="Quadra" placeholder="Nome da quadra" value={quadra} maxLength={80} required onChange={(e) => setQuadra(e.target.value)} />
+          <Campo rotulo="Endereço (opcional)" value={endereco} maxLength={160} onChange={(e) => setEndereco(e.target.value)} />
+          <Selecao rotulo="Dia da semana" value={diaSemana} onChange={(e) => setDiaSemana(Number(e.target.value))}>
+            {DIAS.map((d, i) => (
+              <option key={d} value={i}>{d}</option>
+            ))}
+          </Selecao>
+          <div className="grid grid-cols-2 gap-3">
+            <Campo rotulo="Início" type="time" value={horaInicio} required onChange={(e) => setHoraInicio(e.target.value)} />
+            <Campo rotulo="Fim" type="time" value={horaFim} required onChange={(e) => setHoraFim(e.target.value)} />
+          </div>
+        </>
+      )}
+
+      <Erro>{erro}</Erro>
+      <div className="space-y-3 pt-2">
+        <Botao type="submit" disabled={enviando}>{passo < 3 ? "Continuar" : enviando ? "Criando..." : "Criar grupo"}</Botao>
+        {passo > 1 && (
+          <Botao type="button" variante="secundario" onClick={() => { setErro(undefined); setPasso(passo - 1); }}>Voltar</Botao>
+        )}
+      </div>
+    </form>
+  );
+}
