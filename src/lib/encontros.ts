@@ -68,13 +68,15 @@ export async function proximoEncontro(grupoId: string): Promise<Encontro | null>
 
 export async function encontroPorToken(token: string) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
-  const { data } = await db()
+  const { data, error } = await db()
     .from("encontro").select(`${CAMPOS},grupo:grupo_id(id,nome)`).eq("token_link", token).maybeSingle();
+  if (error) throw error;
   return data as unknown as (Encontro & { grupo: { id: string; nome: string } }) | null;
 }
 
 export async function encontroPorId(id: string) {
-  const { data } = await db().from("encontro").select(`${CAMPOS},grupo:grupo_id(id,nome)`).eq("id", id).maybeSingle();
+  const { data, error } = await db().from("encontro").select(`${CAMPOS},grupo:grupo_id(id,nome)`).eq("id", id).maybeSingle();
+  if (error) throw error;
   return data as unknown as (Encontro & { grupo: { id: string; nome: string } }) | null;
 }
 

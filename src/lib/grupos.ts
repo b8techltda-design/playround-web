@@ -17,21 +17,23 @@ export async function gruposDaPessoa(pessoaId: string, papel?: "organizacao") {
 }
 
 export async function grupoPorId(id: string) {
-  const { data } = await db()
+  const { data, error } = await db()
     .from("grupo")
     .select("id,nome,homologacao,token_convite,modalidade:modalidade_id(nome)")
     .eq("id", id)
     .maybeSingle();
+  if (error) throw error;
   return data as unknown as Grupo | null;
 }
 
 export async function grupoPorConvite(token: string) {
   if (!/^[a-f0-9]{64}$/.test(token)) return null;
-  const { data } = await db()
+  const { data, error } = await db()
     .from("grupo")
     .select("id,nome,homologacao,token_convite,modalidade:modalidade_id(nome)")
     .eq("token_convite", token)
     .maybeSingle();
+  if (error) throw error;
   return data as unknown as Grupo | null;
 }
 

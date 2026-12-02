@@ -1,13 +1,14 @@
 import "server-only";
 import { authClient } from "./supabase/auth";
 import { db } from "./supabase/admin";
+import { supabaseChavePublica, supabaseUrl } from "./env";
 import type { Pessoa } from "./pessoas";
 
 export type Organizador = { email: string; pessoa: Pessoa | null };
 
 // Quem entrou pelo link mágico (Supabase Auth). Null se não houver sessão.
 export async function organizadorAtual(): Promise<Organizador | null> {
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
+  if (!supabaseUrl() || !supabaseChavePublica()) return null;
   const sb = await authClient();
   const { data } = await sb.auth.getUser();
   const email = data.user?.email?.toLowerCase();

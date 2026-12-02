@@ -1,14 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { supabaseChavePublica, supabaseUrl } from "@/lib/env";
 
 // Renova a sessão da Supabase Auth (organização) nas rotas de gestão.
 export async function proxy(req: NextRequest) {
   let res = NextResponse.next({ request: req });
   // Sem Supabase configurada (ex.: antes da integração), não derruba as páginas.
-  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return res;
+  if (!supabaseUrl() || !supabaseChavePublica()) return res;
   const sb = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    supabaseUrl(),
+    supabaseChavePublica(),
     {
       cookies: {
         getAll: () => req.cookies.getAll(),

@@ -5,7 +5,8 @@ import { TEXTO_CONSENTIMENTO } from "./consentimento";
 export type Pessoa = { id: string; nome: string; celular: string | null; email: string | null };
 
 export async function buscarPessoa(id: string): Promise<Pessoa | null> {
-  const { data } = await db().from("pessoa").select("id,nome,celular,email").eq("id", id).maybeSingle();
+  const { data, error } = await db().from("pessoa").select("id,nome,celular,email").eq("id", id).maybeSingle();
+  if (error) throw error;
   return data;
 }
 
