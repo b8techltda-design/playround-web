@@ -13,6 +13,12 @@ export async function GET() {
   ];
   return NextResponse.json({
     variaveis: Object.fromEntries(nomes.map((n) => [n, !!process.env[n]])),
+    // Nomes (nunca valores) das variáveis relacionadas, para achar erros de digitação.
+    nomes_encontrados: Object.keys(process.env)
+      .filter((k) => /SUPA|SESSION|RESEND|POSTGRES/i.test(k))
+      .map((k) => ({ nome: JSON.stringify(k), vazio: !(process.env[k] ?? "").length }))
+      .sort((a, b) => a.nome.localeCompare(b.nome)),
+    vercel_env: process.env.VERCEL_ENV ?? null,
     session_secret_ok: (process.env.SESSION_SECRET ?? "").length >= 32,
     supabase_ok: !!(supabaseUrl() && supabaseChavePublica() && supabaseChaveServico()),
   });
