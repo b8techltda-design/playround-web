@@ -89,14 +89,13 @@ export default async function Agenda({ params }: { params: Promise<{ id: string 
             titulo={grupo.nome}
             texto={`${grupo.nome} · ${dataCurta(proximo.data)} · ${faixaHorario(proximo.hora_inicio, proximo.hora_fim)}`}
             url={`${site}/e/${proximo.token_link}`}
-            rotulo="Compartilhar próximo jogo"
           />
         </>
       )}
 
       <h2 className="mb-1 mt-8 text-lg font-bold">Convite para fixos</h2>
       <p className="mb-3 text-sm text-texto-2">Quem abrir este link entra sozinho no grupo como fixo.</p>
-      <BotaoCompartilhar titulo={`Convite: ${grupo.nome}`} url={`${site}/convite/${grupo.token_convite}`} rotulo="Compartilhar convite" />
+      <BotaoCompartilhar titulo={`Convite: ${grupo.nome}`} texto={`Entre no grupo ${grupo.nome} pelo PlayRound:`} url={`${site}/convite/${grupo.token_convite}`} />
 
       <h2 id="opcoes" className="mb-3 mt-10 scroll-mt-6 text-lg font-bold">Opções do grupo</h2>
       <OpcoesGrupo grupoId={id} nome={grupo.nome} podeExcluir />

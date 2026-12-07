@@ -53,7 +53,7 @@ export default async function Jogo({ params }: { params: Promise<{ id: string }>
 
           <h2 className="mb-1 mt-8 text-lg font-bold">Link deste jogo</h2>
           <p className="mb-3 text-sm text-texto-2">Mande no grupo do WhatsApp.</p>
-          <BotaoCompartilhar titulo={enc.grupo.nome} texto={`${enc.grupo.nome} · ${quando}`} url={`${urlDoSite()}/e/${enc.token_link}`} rotulo="Compartilhar jogo" />
+          <BotaoCompartilhar titulo={enc.grupo.nome} texto={`${enc.grupo.nome} · ${quando}`} url={`${urlDoSite()}/e/${enc.token_link}`} />
         </>
       )}
     </main>

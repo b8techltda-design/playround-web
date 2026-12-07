@@ -1,12 +1,24 @@
 "use client";
 import { useState } from "react";
 import { Botao } from "./ui";
-import { compartilhar, vibrar } from "@/lib/dispositivo";
+import { compartilhar, linkWhatsApp, vibrar } from "@/lib/dispositivo";
 
-export function BotaoCompartilhar({ titulo, texto, url, rotulo = "Compartilhar link" }: { titulo: string; texto?: string; url: string; rotulo?: string }) {
+// Compartilhamento manual: abre o WhatsApp com o texto pronto (a pessoa escolhe
+// o grupo e envia) ou o menu de compartilhar do aparelho. Nada é enviado sozinho.
+export function BotaoCompartilhar({ titulo, texto, url, rotulo = "Outras formas de compartilhar" }: { titulo: string; texto?: string; url: string; rotulo?: string }) {
   const [aviso, setAviso] = useState<string>();
+  const mensagem = `${texto ?? titulo}\n${url}`;
   return (
     <div className="space-y-2">
+      <a
+        href={linkWhatsApp(mensagem)}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() => vibrar(20)}
+        className="inline-flex min-h-12 w-full items-center justify-center rounded-campo bg-acao px-4 text-base font-semibold text-white"
+      >
+        Enviar no WhatsApp
+      </a>
       <Botao
         variante="secundario"
         type="button"

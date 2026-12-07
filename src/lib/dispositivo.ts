@@ -43,3 +43,9 @@ export async function compartilhar(dados: { titulo: string; texto?: string; url:
   } catch {}
   return "manual";
 }
+
+// Link que abre o WhatsApp com a mensagem pronta. Nada é enviado sozinho:
+// a pessoa escolhe a conversa e toca em enviar.
+export function linkWhatsApp(mensagem: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
+}
