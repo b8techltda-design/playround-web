@@ -30,4 +30,4 @@ npm run limpar-homologacao -- --grupo=<id>  # só um grupo de homologação
 ```
 
 Mostra quantos registros serão removidos e exige digitar `APAGAR HOMOLOGACAO`.
-Nunca toca em grupos com `homologacao = false`. Pessoas que ficam sem grupo são apagadas com seus consentimentos.
+Nunca toca em grupos com `homologacao = false`. Jogadores que ficam sem grupo são apagados com seus consentimentos; a organização (quem organizou um grupo ou tem e-mail de acesso) é sempre preservada.

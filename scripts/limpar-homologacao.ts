@@ -2,7 +2,8 @@
  * limpar-homologacao
  *
  * Apaga todos os grupos com homologacao = true e tudo o que pertence a eles.
- * Pessoas que ficarem sem nenhum grupo são apagadas junto, com seus consentimentos.
+ * Jogadores que ficarem sem nenhum grupo são apagados junto, com seus consentimentos.
+ * A organização (quem organizou um grupo ou entra pelo link mágico) é sempre preservada.
  * Nunca toca em grupos com homologacao = false.
  *
  * Uso:
@@ -52,7 +53,7 @@ async function main() {
     total += n;
   }
   console.log(`  ${"TOTAL".padEnd(20)} ${total}`);
-  console.log("\nGrupos com homologacao = false não são tocados.");
+  console.log("\nGrupos com homologacao = false não são tocados. A organização é sempre preservada.");
 
   const rl = createInterface({ input: stdin, output: stdout });
   const resposta = (await rl.question(`\nPara confirmar, digite "${CONFIRMACAO}": `)).trim();
