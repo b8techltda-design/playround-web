@@ -24,7 +24,7 @@ export function NovoJogo({ grupoId, locais, hoje, padrao }: {
   const [enviando, setEnviando] = useState(false);
   const dia = DIAS[new Date(data + "T12:00:00Z").getUTCDay()] ?? "";
 
-  if (!aberto) return <Botao type="button" onClick={() => setAberto(true)}>Novo jogo</Botao>;
+  if (!aberto) return <Botao type="button" variante="secundario" onClick={() => setAberto(true)}>Novo jogo</Botao>;
 
   async function criar(e: React.FormEvent) {
     e.preventDefault();

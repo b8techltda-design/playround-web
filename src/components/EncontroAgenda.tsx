@@ -19,6 +19,8 @@ type Props = {
   abrir?: boolean;
   /** Ex.: "3 confirmados · 9 sem resposta" */
   resumo?: string;
+  /** Mostra o botão para começar (ou continuar) este jogo. */
+  comecar?: boolean;
 };
 
 export function EncontroAgenda(p: Props) {
@@ -67,6 +69,14 @@ export function EncontroAgenda(p: Props) {
       })()}
       {cancelado && p.motivo && <p className="mt-2 text-sm"><span className="text-texto-2">Motivo: </span>{p.motivo}</p>}
 
+      {modo === "ver" && p.comecar && !cancelado && p.status !== "encerrado" && (
+        <Link
+          href={p.status === "em_quadra" ? `/org/encontros/${p.id}/placar` : `/org/encontros/${p.id}?aba=quadra`}
+          className="mt-4 flex min-h-12 w-full items-center justify-center rounded-campo bg-acao px-4 text-base font-semibold text-white"
+        >
+          {p.status === "em_quadra" ? "Abrir placar" : "Começar o jogo"}
+        </Link>
+      )}
       {modo === "ver" && (
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
           {!cancelado && <button type="button" className="py-1.5 text-texto" onClick={() => setModo("editar")}>Editar horário</button>}

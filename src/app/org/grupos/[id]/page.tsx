@@ -107,6 +107,7 @@ export default async function Agenda({ params, searchParams }: { params: Promise
                 statusRotulo={ROTULO_STATUS[e.status]}
                 motivo={e.motivo_cancelamento}
                 abrir
+                comecar={e.id === proximo?.id}
                 resumo={e.status === "cancelado" ? undefined : `${e.agenda_id ? "" : "Jogo avulso · "}${textoResumo(resumos.get(e.id))}`}
               />
             ))}
