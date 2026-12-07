@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { exigirOrgPagina } from "@/lib/paginaOrg";
 import { grupoPorId } from "@/lib/grupos";
 import { db } from "@/lib/supabase/admin";
-import { vagasFixasDoGrupo } from "@/lib/vagas";
+import { sugestaoJogadores, vagasFixasDoGrupo } from "@/lib/vagas";
+import { combinarRegras } from "@/lib/regras-core";
 import { ConfiguracoesGrupo } from "@/components/ConfiguracoesGrupo";
 import { SemAcesso } from "@/components/SemAcesso";
 import { Topo } from "@/components/ui";
@@ -19,6 +20,10 @@ export default async function Configuracoes({ params }: { params: Promise<{ id: 
     db().from("local").select("id,nome,valor_mensal_centavos,cep,bairro,cidade,uf").eq("grupo_id", id).order("nome"),
   ]);
   const fixas = await vagasFixasDoGrupo(id, g?.regras_personalizadas ?? null);
+  // Sugestão pelo esporte com a personalização do grupo (sem ajuste de jogo).
+  const { data: mod } = await db().from("grupo").select("modalidade:modalidade_id(regras_oficiais)").eq("id", id).single();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const sugestao = sugestaoJogadores(combinarRegras((mod as any)?.modalidade?.regras_oficiais, g?.regras_personalizadas, null));
   return (
     <main>
       <Topo voltar={`/org/grupos/${id}`} />
@@ -27,7 +32,9 @@ export default async function Configuracoes({ params }: { params: Promise<{ id: 
       <ConfiguracoesGrupo
         grupoId={id}
         valorAvulsoCentavos={Number(g?.regras_personalizadas?.valor_avulso_centavos ?? 0)}
-        vagasAvulsas={typeof g?.regras_personalizadas?.vagas_avulsas === "number" ? g.regras_personalizadas.vagas_avulsas : null}
+        jogadoresPorJogo={typeof g?.regras_personalizadas?.jogadores_por_jogo === "number" ? g.regras_personalizadas.jogadores_por_jogo : null}
+        sugestao={sugestao}
+        esporte={grupo.modalidade?.nome ?? "o esporte"}
         limiteFixos={fixas.limite}
         fixosAtuais={fixas.ocupadas}
         acesso={grupo.acesso}

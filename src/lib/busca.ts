@@ -45,9 +45,17 @@ const norm = (t: string | null | undefined) => (t ?? "").normalize("NFD").replac
  * mesma cidade do CEP, que ainda têm vaga para avulso e aceitam resposta.
  * Mesmo bairro primeiro. O CEP de quem busca não é guardado.
  */
+export type Regiao = { cidade: string; uf: string; bairro: string; ibge: string | null };
+
 export async function buscarVagas(cep: string): Promise<{ endereco: Endereco | null; vagas: VagaPublica[]; grupos: GrupoPublico[] }> {
   const endereco = await consultarCep(cep);
   if (!endereco) return { endereco: null, vagas: [], grupos: [] };
+  const r = await buscarNaRegiao({ cidade: endereco.cidade, uf: endereco.uf, bairro: endereco.bairro, ibge: endereco.ibge || null });
+  return { endereco, ...r };
+}
+
+// Busca por região (cidade + bairro). Usada pelo CEP e pela localização do aparelho.
+export async function buscarNaRegiao(endereco: Regiao): Promise<{ vagas: VagaPublica[]; grupos: GrupoPublico[] }> {
 
   let q = db().from("local")
     .select("id, nome, bairro, cidade, uf, valor_mensal_centavos, grupo:grupo_id!inner(id, nome, acesso, token_convite, regras_personalizadas, modalidade:modalidade_id(nome))")
@@ -55,7 +63,7 @@ export async function buscarVagas(cep: string): Promise<{ endereco: Endereco | n
   q = endereco.ibge ? q.eq("ibge", endereco.ibge) : q.eq("cidade", endereco.cidade).eq("uf", endereco.uf);
   const { data: locais, error } = await q;
   if (error) throw error;
-  if (!locais?.length) return { endereco, vagas: [], grupos: [] };
+  if (!locais?.length) return { vagas: [], grupos: [] };
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const porLocal = new Map((locais as any[]).map((l) => [l.id as string, l]));
@@ -105,5 +113,5 @@ export async function buscarVagas(cep: string): Promise<{ endereco: Endereco | n
     });
   }
   grupos.sort((a, b) => Number(b.mesmoBairro) - Number(a.mesmoBairro) || a.grupo.localeCompare(b.grupo));
-  return { endereco, vagas, grupos };
+  return { vagas, grupos };
 }

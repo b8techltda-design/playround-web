@@ -49,3 +49,20 @@ export async function compartilhar(dados: { titulo: string; texto?: string; url:
 export function linkWhatsApp(mensagem: string): string {
   return `https://wa.me/?text=${encodeURIComponent(mensagem)}`;
 }
+
+// Localização aproximada do aparelho. Null se não houver suporte, se a pessoa negar
+// ou se demorar. No app nativo, trocar por @capacitor/geolocation aqui.
+export function obterLocalizacao(): Promise<{ lat: number; lon: number } | null> {
+  return new Promise((resolve) => {
+    try {
+      if (typeof navigator === "undefined" || !navigator.geolocation) return resolve(null);
+      navigator.geolocation.getCurrentPosition(
+        (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+        () => resolve(null),
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60 * 1000 },
+      );
+    } catch {
+      resolve(null);
+    }
+  });
+}

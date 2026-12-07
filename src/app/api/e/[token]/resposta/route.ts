@@ -30,7 +30,7 @@ export const POST = rota(async (req: Request, ctx: { params: Promise<{ token: st
     const { data: atual } = await db().from("presenca").select("resposta").eq("encontro_id", enc.id).eq("pessoa_id", pessoaId).maybeSingle();
     if (atual?.resposta !== "vou") {
       const vagas = await vagasDoEncontro({ id: enc.id, grupo_id: enc.grupo.id });
-      if (vagas.restantes === 0) return erro(409, "As vagas para avulsos deste jogo acabaram.");
+      if (vagas.restantes === 0) return erro(409, "As vagas deste jogo acabaram.");
     }
   }
   if (!aprovado) {

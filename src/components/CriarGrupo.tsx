@@ -7,7 +7,7 @@ import { enviar } from "./enviar";
 const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
 // Criar grupo em no máximo três telas.
-export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: string }[] }) {
+export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: string; jogadoresPorTime: number | null; timesEmQuadra: number | null }[] }) {
   const router = useRouter();
   const [passo, setPasso] = useState(1);
   const [nome, setNome] = useState("");
@@ -22,6 +22,11 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
   const [horaFim, setHoraFim] = useState("22:00");
   const [repetir, setRepetir] = useState(true);
   const [acesso, setAcesso] = useState<"aberto" | "fechado" | null>(null);
+  const [porTime, setPorTime] = useState("");
+  const [jogadores, setJogadores] = useState("");
+  const mod = modalidades.find((m) => m.id === modalidadeId);
+  const porTimeEfetivo = Number(porTime) || mod?.jogadoresPorTime || null;
+  const sugestao = porTimeEfetivo && mod?.timesEmQuadra ? porTimeEfetivo * mod.timesEmQuadra : null;
   const [erro, setErro] = useState<string>();
   const [enviando, setEnviando] = useState(false);
 
@@ -38,7 +43,7 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
   async function criar() {
     if (horaFim <= horaInicio) return setErro("O fim precisa ser depois do início.");
     setEnviando(true);
-    const r = await enviar("/api/org/grupos", "POST", { nome, modalidadeId, joga, quadra, endereco, cep, diaSemana, horaInicio, horaFim, repetir, acesso });
+    const r = await enviar("/api/org/grupos", "POST", { nome, modalidadeId, joga, quadra, endereco, cep, diaSemana, horaInicio, horaFim, repetir, acesso, jogadoresPorTime: porTime, jogadoresPorJogo: jogadores });
     if (!r.ok) {
       setEnviando(false);
       return setErro(r.erro);
@@ -54,11 +59,21 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
         <>
           <h1 className="text-2xl font-bold tracking-tight">Seu grupo</h1>
           <Campo rotulo="Nome do grupo" placeholder="Vôlei de quarta" value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} autoFocus />
-          <Selecao rotulo="Modalidade" value={modalidadeId} onChange={(e) => setModalidadeId(e.target.value)}>
+          <Selecao rotulo="Esporte" value={modalidadeId} onChange={(e) => setModalidadeId(e.target.value)}>
             {modalidades.map((m) => (
               <option key={m.id} value={m.id}>{m.nome}</option>
             ))}
           </Selecao>
+          <div className="grid grid-cols-2 gap-3">
+            <Campo rotulo="Jogadores por time" inputMode="numeric" placeholder={mod?.jogadoresPorTime ? `Padrão: ${mod.jogadoresPorTime}` : ""} value={porTime}
+              onChange={(e) => setPorTime(e.target.value.replace(/\D/g, "").slice(0, 2))} />
+            <Campo rotulo="Jogadores por jogo" inputMode="numeric" placeholder={sugestao ? `Sugestão: ${sugestao}` : "Sem limite"} value={jogadores}
+              onChange={(e) => setJogadores(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+          </div>
+          <p className="-mt-2 text-xs text-texto-2">
+            {sugestao ? `${mod?.nome}: ${mod?.timesEmQuadra} times de ${porTimeEfetivo} em quadra = ${sugestao}. ` : ""}
+            Jogadores por jogo define as vagas disponíveis. Em branco = sem limite.
+          </p>
         </>
       )}
 

@@ -41,9 +41,15 @@ export async function grupoPorConvite(token: string) {
   return data as unknown as Grupo | null;
 }
 
+// Modalidades com o padrão do esporte para jogadores por time e times em quadra.
 export async function modalidades() {
-  const { data } = await db().from("modalidade").select("id,nome").order("nome");
-  return data ?? [];
+  const { data } = await db().from("modalidade").select("id,nome,regras_oficiais").order("nome");
+  return (data ?? []).map((m) => ({
+    id: m.id as string,
+    nome: m.nome as string,
+    jogadoresPorTime: Number(m.regras_oficiais?.jogadores_por_time) || null,
+    timesEmQuadra: Number(m.regras_oficiais?.times_em_quadra) || null,
+  }));
 }
 
 export type NovoGrupo = {
@@ -58,11 +64,19 @@ export type NovoGrupo = {
   repetir?: boolean; // padrão: true (toda semana)
   acesso: Acesso;
   cep?: string;
+  jogadoresPorTime?: number;
+  jogadoresPorJogo?: number;
 };
 
 export async function criarGrupo(organizadorId: string, g: NovoGrupo) {
   const { data: grupo, error } = await db()
-    .from("grupo").insert({ nome: g.nome, modalidade_id: g.modalidadeId, acesso: g.acesso }).select("id").single();
+    .from("grupo").insert({
+      nome: g.nome, modalidade_id: g.modalidadeId, acesso: g.acesso,
+      regras_personalizadas: {
+        ...(g.jogadoresPorTime ? { jogadores_por_time: g.jogadoresPorTime } : {}),
+        ...(g.jogadoresPorJogo ? { jogadores_por_jogo: g.jogadoresPorJogo } : {}),
+      },
+    }).select("id").single();
   if (error) throw error;
   try {
     const { error: eM } = await db().from("membro").insert({

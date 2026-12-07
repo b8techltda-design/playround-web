@@ -27,11 +27,16 @@ export const POST = rota(async (req: Request) => {
   if (!mod) return erro(400, "Escolha a modalidade.");
   if (typeof c.joga !== "boolean") return erro(400, "Responda se você também vai jogar.");
   if (c.acesso !== "aberto" && c.acesso !== "fechado") return erro(400, "Escolha quem pode entrar no grupo.");
+  for (const [campo, max, rot] of [["jogadoresPorTime", 30, "Jogadores por time"], ["jogadoresPorJogo", 200, "Jogadores por jogo"]] as const) {
+    const v = c[campo];
+    if (v !== undefined && v !== "" && v !== null && !(Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= max)) return erro(400, `${rot}: use um número de 1 a ${max}.`);
+  }
   if (!quadra) return erro(400, "Informe a quadra.");
   if (!Number.isInteger(diaSemana) || diaSemana < 0 || diaSemana > 6) return erro(400, "Escolha o dia da semana.");
   if (!HORA.test(horaInicio) || !HORA.test(horaFim) || horaFim <= horaInicio) return erro(400, "Confira o horário de início e fim.");
   const id = await criarGrupo(org.pessoa.id, {
-    nome, modalidadeId, joga: c.joga, quadra, repetir: c.repetir !== false, acesso: c.acesso, cep: texto(c.cep, 12) || undefined, endereco: texto(c.endereco, 160), diaSemana, horaInicio, horaFim,
+    nome, modalidadeId, joga: c.joga, quadra, repetir: c.repetir !== false, acesso: c.acesso, cep: texto(c.cep, 12) || undefined,
+    jogadoresPorTime: Number(c.jogadoresPorTime) || undefined, jogadoresPorJogo: Number(c.jogadoresPorJogo) || undefined, endereco: texto(c.endereco, 160), diaSemana, horaInicio, horaFim,
   });
   return NextResponse.json({ id });
 });

@@ -8,6 +8,9 @@ import { urlDoSite } from "@/lib/site";
 import { EncontroAgenda } from "@/components/EncontroAgenda";
 import { BotaoCompartilhar } from "@/components/BotaoCompartilhar";
 import { Abas } from "@/components/Abas";
+import { JogadoresJogo } from "@/components/JogadoresJogo";
+import { vagasDoEncontro } from "@/lib/vagas";
+import { regrasEfetivas } from "@/lib/regras";
 import { SemAcesso } from "@/components/SemAcesso";
 import { Topo } from "@/components/ui";
 
@@ -22,7 +25,7 @@ export default async function Jogo({ params, searchParams }: { params: Promise<{
   if (!enc) notFound();
   const { permitido } = await exigirOrgPagina(enc.grupo_id);
   if (!permitido) return <SemAcesso />;
-  const lista = await listaDoEncontro(enc);
+  const [lista, vagas, regras] = await Promise.all([listaDoEncontro(enc), vagasDoEncontro(enc), regrasEfetivas(enc)]);
   const cancelado = enc.status === "cancelado";
   const quando = `${dataCurta(enc.data)} · ${faixaHorario(enc.hora_inicio, enc.hora_fim)}`;
 
@@ -56,6 +59,16 @@ export default async function Jogo({ params, searchParams }: { params: Promise<{
 
       {!cancelado && (
         <>
+          <JogadoresJogo
+            encontroId={enc.id}
+            capacidade={vagas.capacidade}
+            origem={regras.jogadores_por_jogo?.origem ?? null}
+            sugestao={vagas.sugestao}
+            restantes={vagas.restantes}
+            reservadosFixos={vagas.reservadosFixos}
+            avulsos={vagas.avulsosConfirmados}
+            editavel={enc.status !== "encerrado"}
+          />
           <Abas
             base={`/org/encontros/${enc.id}`}
             ativa={aba}

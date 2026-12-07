@@ -95,9 +95,11 @@ export default async function EncontroPublico({ params }: P) {
                 : "Você ainda não é do grupo. Ao confirmar, entra como avulso."}
             </p>
           )}
-          {vagas?.limite !== null && vagas && (
+          {vagas && vagas.restantes !== null && (
             <p className={`mb-3 text-sm font-medium ${esgotado ? "text-erro" : "text-texto-2"}`}>
-              {esgotado ? "As vagas para avulsos deste jogo acabaram." : `${vagas.restantes} ${vagas.restantes === 1 ? "vaga" : "vagas"} para avulso.`}
+              {esgotado
+                ? "As vagas deste jogo acabaram."
+                : `${vagas.restantes} ${vagas.restantes === 1 ? "vaga disponível" : "vagas disponíveis"}${vagas.capacidade ? ` · ${vagas.capacidade} jogadores por jogo` : ""}.`}
             </p>
           )}
           <div className={ehMembro ? "mt-3" : ""}>

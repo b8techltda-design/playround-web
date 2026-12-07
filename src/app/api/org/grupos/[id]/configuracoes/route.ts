@@ -18,7 +18,7 @@ export const PATCH = rota(async (req: Request, ctx: { params: Promise<{ id: stri
     if (error) throw error;
   }
 
-  if (c.valorAvulso !== undefined || c.vagasAvulsas !== undefined || c.limiteFixos !== undefined) {
+  if (c.valorAvulso !== undefined || c.vagasAvulsas !== undefined || c.limiteFixos !== undefined || c.jogadoresPorJogo !== undefined) {
     const { data: g, error } = await db().from("grupo").select("regras_personalizadas").eq("id", id).single();
     if (error) throw error;
     const regras: Record<string, unknown> = { ...(g.regras_personalizadas ?? {}) };
@@ -34,6 +34,16 @@ export const PATCH = rota(async (req: Request, ctx: { params: Promise<{ id: stri
         if (!Number.isInteger(n) || n < 0 || n > 100) return erro(400, "Vagas para avulsos: use um número de 0 a 100, ou deixe em branco para sem limite.");
         regras.vagas_avulsas = n;
       }
+    }
+    if (c.jogadoresPorJogo !== undefined) {
+      if (c.jogadoresPorJogo === "" || c.jogadoresPorJogo === null) delete regras.jogadores_por_jogo;
+      else {
+        const n = Number(c.jogadoresPorJogo);
+        if (!Number.isInteger(n) || n < 2 || n > 200) return erro(400, "Jogadores por jogo: use um número de 2 a 200, ou deixe em branco para sem limite.");
+        regras.jogadores_por_jogo = n;
+      }
+      // O número de jogadores substitui o antigo limite separado de vagas para avulsos.
+      delete regras.vagas_avulsas;
     }
     if (c.limiteFixos !== undefined) {
       if (c.limiteFixos === "" || c.limiteFixos === null) delete regras.limite_fixos;

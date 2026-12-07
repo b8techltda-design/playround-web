@@ -1,67 +1,65 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { limparCep, formatarCep } from "@/lib/cep";
-import { buscarVagas } from "@/lib/busca";
+import { limparCep } from "@/lib/cep";
+import { buscarNaRegiao, buscarVagas } from "@/lib/busca";
 import { pessoaDaSessao } from "@/lib/sessao";
 import { db } from "@/lib/supabase/admin";
 import { ListaVagas } from "@/components/ListaVagas";
-import { Botao, Erro, Titulo, Topo } from "@/components/ui";
+import { RegiaoBusca } from "@/components/RegiaoBusca";
+import { Erro, Titulo, Topo } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Procurar jogo",
-  description: "Encontre vagas em jogos perto de você e confirme sua presença.",
-  openGraph: { title: "Procurar jogo · PlayRound", description: "Encontre vagas em jogos perto de você." },
+  description: "Encontre vagas em jogos e grupos perto de você.",
+  openGraph: { title: "Procurar jogo · PlayRound", description: "Encontre vagas em jogos e grupos perto de você." },
 };
 
-// Busca pública de vagas por CEP.
-export default async function Buscar({ searchParams }: { searchParams: Promise<{ cep?: string }> }) {
-  const bruto = (await searchParams).cep ?? "";
-  const cep = limparCep(bruto);
-  const r0 = cep ? await buscarVagas(cep) : null;
-  const pessoaId = await pessoaDaSessao();
-  const meus = new Set<string>();
-  if (pessoaId) {
-    const { data } = await db().from("membro").select("grupo_id, ativo, situacao").eq("pessoa_id", pessoaId);
-    for (const m of data ?? []) if ((m.ativo && m.situacao === "aprovado") || m.situacao === "pendente") meus.add(m.grupo_id);
+type Q = { cep?: string; cidade?: string; uf?: string; bairro?: string };
+
+// Busca pública de vagas pela região (localização do aparelho ou CEP).
+export default async function Buscar({ searchParams }: { searchParams: Promise<Q> }) {
+  const q = await searchParams;
+  const cep = limparCep(q.cep ?? "");
+  const cidade = (q.cidade ?? "").trim().slice(0, 80);
+  const uf = (q.uf ?? "").trim().toUpperCase();
+  const bairro = (q.bairro ?? "").trim().slice(0, 80);
+
+  let regiao: { cidade: string; uf: string; bairro: string } | null = null;
+  let resultado: Awaited<ReturnType<typeof buscarNaRegiao>> | null = null;
+  let erro: string | null = null;
+  if (cep) {
+    const r = await buscarVagas(cep);
+    if (r.endereco) { regiao = r.endereco; resultado = r; } else erro = "CEP não encontrado. Confira o número.";
+  } else if (cidade && /^[A-Z]{2}$/.test(uf)) {
+    regiao = { cidade, uf, bairro };
+    resultado = await buscarNaRegiao({ cidade, uf, bairro, ibge: null });
+  } else if (q.cep) erro = "Informe um CEP com 8 números.";
+
+  // Não mostra grupos dos quais a pessoa já participa ou aguarda aprovação.
+  if (resultado) {
+    const pessoaId = await pessoaDaSessao();
+    if (pessoaId) {
+      const { data } = await db().from("membro").select("grupo_id, ativo, situacao").eq("pessoa_id", pessoaId);
+      const meus = new Set((data ?? []).filter((m) => (m.ativo && m.situacao === "aprovado") || m.situacao === "pendente").map((m) => m.grupo_id));
+      resultado = { vagas: resultado.vagas.filter((v) => !meus.has(v.grupoId)), grupos: resultado.grupos.filter((g) => !meus.has(g.grupoId)) };
+    }
   }
-  const r = r0 && { ...r0, vagas: r0.vagas.filter((v) => !meus.has(v.grupoId)), grupos: r0.grupos.filter((g) => !meus.has(g.grupoId)) };
+  const rotulo = regiao ? `${regiao.bairro ? `${regiao.bairro}, ` : ""}${regiao.cidade}/${regiao.uf}` : null;
 
   return (
     <main>
       <Topo voltar="/" />
       <Titulo sub="Jogos e grupos abertos perto de você, com vaga.">Procurar jogo</Titulo>
+      <RegiaoBusca key={rotulo ?? "vazio"} rotulo={rotulo} />
+      {erro && <div className="mt-4"><Erro>{erro}</Erro></div>}
 
-      <form method="get" className="flex items-end gap-3">
-        <label className="block flex-1">
-          <span className="mb-1.5 block text-sm font-medium text-texto-2">Seu CEP</span>
-          <input
-            name="cep"
-            inputMode="numeric"
-            autoComplete="postal-code"
-            placeholder="00000-000"
-            defaultValue={cep ? formatarCep(cep) : bruto}
-            maxLength={9}
-            required
-            className="min-h-12 w-full rounded-campo bg-superficie px-3.5 text-base text-texto outline-none placeholder:text-texto-2 focus:ring-2 focus:ring-linha"
-          />
-        </label>
-        <div className="w-32"><Botao type="submit">Buscar</Botao></div>
-      </form>
-      <p className="mt-2 text-xs text-texto-2">Seu CEP é usado só nesta busca e não fica guardado.</p>
-
-      {bruto && !cep && <div className="mt-4"><Erro>Informe um CEP com 8 números.</Erro></div>}
-      {cep && r && !r.endereco && <div className="mt-4"><Erro>CEP não encontrado. Confira o número.</Erro></div>}
-
-      {r?.endereco && (
+      {resultado && (
         <section className="mt-8">
-          <p className="mb-5 text-sm text-texto-2">
-            {r.endereco.bairro ? `${r.endereco.bairro}, ` : ""}{r.endereco.cidade}/{r.endereco.uf} · jogos dos próximos 14 dias e grupos com vaga
-          </p>
-          {r.vagas.length === 0 && r.grupos.length === 0 ? (
+          <p className="mb-5 text-sm text-texto-2">Jogos dos próximos 14 dias e grupos com vaga para entrar.</p>
+          {resultado.vagas.length === 0 && resultado.grupos.length === 0 ? (
             <p className="rounded-bloco bg-superficie p-4 text-sm text-texto-2">Ainda não há vagas abertas na sua cidade. Tente de novo em alguns dias.</p>
           ) : (
-            <ListaVagas vagas={r.vagas} grupos={r.grupos} />
+            <ListaVagas vagas={resultado.vagas} grupos={resultado.grupos} />
           )}
         </section>
       )}

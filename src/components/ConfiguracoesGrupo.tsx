@@ -9,10 +9,12 @@ const mascaraCep = (t: string) => { const d = t.replace(/\D/g, "").slice(0, 8); 
 
 type Quadra = { id: string; nome: string; valorMensalCentavos: number | null; cep: string | null; local: string | null };
 
-export function ConfiguracoesGrupo({ grupoId, valorAvulsoCentavos, vagasAvulsas, limiteFixos, fixosAtuais, acesso, quadras }: {
+export function ConfiguracoesGrupo({ grupoId, valorAvulsoCentavos, jogadoresPorJogo, sugestao, esporte, limiteFixos, fixosAtuais, acesso, quadras }: {
   grupoId: string;
   valorAvulsoCentavos: number;
-  vagasAvulsas: number | null;
+  jogadoresPorJogo: number | null;
+  sugestao: number | null;
+  esporte: string;
   limiteFixos: number | null;
   fixosAtuais: number;
   acesso: "aberto" | "fechado";
@@ -20,7 +22,7 @@ export function ConfiguracoesGrupo({ grupoId, valorAvulsoCentavos, vagasAvulsas,
 }) {
   const router = useRouter();
   const [avulso, setAvulso] = useState(paraTexto(valorAvulsoCentavos));
-  const [vagas, setVagas] = useState(vagasAvulsas === null ? "" : String(vagasAvulsas));
+  const [jogadores, setJogadores] = useState(jogadoresPorJogo === null ? "" : String(jogadoresPorJogo));
   const [limite, setLimite] = useState(limiteFixos === null ? "" : String(limiteFixos));
   const [valores, setValores] = useState<Record<string, string>>(Object.fromEntries(quadras.map((q) => [q.id, paraTexto(q.valorMensalCentavos)])));
   const [ceps, setCeps] = useState<Record<string, string>>(Object.fromEntries(quadras.map((q) => [q.id, q.cep ? mascaraCep(q.cep) : ""])));
@@ -43,7 +45,7 @@ export function ConfiguracoesGrupo({ grupoId, valorAvulsoCentavos, vagasAvulsas,
     setEnviando(true);
     const r = await enviar(`/api/org/grupos/${grupoId}/configuracoes`, "PATCH", {
       valorAvulso: avulso || "0",
-      vagasAvulsas: vagas.trim(),
+      jogadoresPorJogo: jogadores.trim(),
       limiteFixos: limite.trim(),
       quadras: quadras.map((q) => ({ id: q.id, valorMensal: valores[q.id] ?? "", cep: ceps[q.id] ?? "" })),
     });
@@ -56,15 +58,20 @@ export function ConfiguracoesGrupo({ grupoId, valorAvulsoCentavos, vagasAvulsas,
   return (
     <form onSubmit={salvar} className="space-y-8">
       <section className="space-y-3">
+        <h2 className="text-lg font-bold">Jogadores por jogo</h2>
+        <Campo rotulo="Quantos jogadores por jogo" inputMode="numeric" placeholder={sugestao ? `Sugestão: ${sugestao}` : "Sem limite"} value={jogadores}
+          onChange={(e) => setJogadores(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+        <p className="-mt-1 text-xs text-texto-2">
+          {sugestao ? `Sugestão para ${esporte.toLowerCase()} com a regra do grupo: ${sugestao}. ` : ""}
+          Vagas disponíveis = este número menos os fixos (até avisarem que não vão) e os avulsos confirmados. Em branco = sem limite. Dá para ajustar em cada jogo.
+          {acesso === "aberto" ? " Com o número definido e CEP na quadra, os jogos com vaga aparecem na busca." : ""}
+        </p>
+      </section>
+
+      <section className="space-y-3">
         <h2 className="text-lg font-bold">Avulsos</h2>
         <Campo rotulo="Valor por jogo (R$)" inputMode="decimal" placeholder="15,00" value={avulso} onChange={(e) => setAvulso(e.target.value)} />
         <p className="-mt-1 text-xs text-texto-2">Use 0 para gratuito.</p>
-        <Campo rotulo="Vagas para avulsos por jogo" inputMode="numeric" placeholder="Sem limite" value={vagas} onChange={(e) => setVagas(e.target.value.replace(/\D/g, "").slice(0, 3))} />
-        <p className="-mt-1 text-xs text-texto-2">
-          Em branco = sem limite. {acesso === "aberto"
-            ? "Com vagas definidas e CEP na quadra, os jogos aparecem na busca pública do PlayRound até as vagas acabarem."
-            : "Grupo fechado não aparece na busca pública."}
-        </p>
       </section>
 
       <section className="space-y-3">
