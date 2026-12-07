@@ -21,7 +21,7 @@ const TIPO: Record<Item["tipo"], string> = { organizacao: "Organização", fixo:
 const porNome = (a: Item, b: Item) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true });
 
 // Antes do jogo: marcar quem vai / não vai. Na quadra: conferir quem chegou.
-export function PresencaJogo({ encontroId, itens: inicial, editavel, avulsosDoGrupo = [] }: { encontroId: string; itens: Item[]; editavel: boolean; avulsosDoGrupo?: { pessoaId: string; nome: string }[] }) {
+export function PresencaJogo({ encontroId, itens: inicial, editavel, avulsosDoGrupo = [], aba }: { encontroId: string; itens: Item[]; editavel: boolean; avulsosDoGrupo?: { pessoaId: string; nome: string }[]; aba: "lista" | "quadra" | "pagamentos" }) {
   const router = useRouter();
   const [itens, setItens] = useState(inicial);
   const [ocupado, setOcupado] = useState<string>();
@@ -94,149 +94,202 @@ export function PresencaJogo({ encontroId, itens: inicial, editavel, avulsosDoGr
 
   const botao = "min-h-10 rounded-campo px-3 text-sm font-semibold disabled:opacity-60";
 
-  return (
-    <div>
-      <div className="mt-4 grid grid-cols-3 gap-3 text-center">
-        {[
-          { n: confirmados.length, t: "confirmados" },
-          { n: chegaram, t: "chegaram" },
-          { n: confirmados.length - chegaram, t: "faltam chegar" },
-        ].map((c) => (
-          <div key={c.t} className="rounded-bloco bg-superficie px-2 py-3">
-            <p className="text-2xl font-bold">{c.n}</p>
-            <p className="text-xs text-texto-2">{c.t}</p>
-          </div>
-        ))}
-      </div>
-      <div className="mt-3"><Erro>{erro}</Erro></div>
+  const avulsosConfirmados = confirmados.filter((i) => i.tipo === "avulso" && i.pagamento && i.pagamento !== "isento");
+  const pendentes = avulsosConfirmados.filter((i) => i.pagamento === "pendente");
+  const recebido = avulsosConfirmados.filter((i) => i.pagamento === "pago").reduce((s, i) => s + i.valorCentavos, 0);
 
-      <Secao titulo="Confirmados" total={confirmados.length} dica={editavel && confirmados.length ? "Na quadra, toque em quem chegou. Avulso: toque no valor quando pagar." : undefined}>
-        {confirmados.length === 0 ? (
-          <Vazio>Ninguém confirmou ainda.</Vazio>
-        ) : (
-          <Lista>
-            {confirmados.map((i, n) => (
-              <Linha
-                key={i.pessoaId}
-                item={i}
-                numero={n + 1}
-                extra={
-                  i.tipo === "avulso" && i.pagamento && i.pagamento !== "isento" ? (
-                    <button
-                      type="button"
-                      disabled={!editavel || ocupado === i.pessoaId}
-                      onClick={() => pagar(i.pessoaId, i.pagamento !== "pago")}
-                      className={`mt-1 inline-flex min-h-8 items-center whitespace-nowrap rounded-campo px-2 text-xs font-semibold ${i.pagamento === "pago" ? "bg-fundo text-texto" : "bg-fundo text-pendente"}`}
-                    >
-                      {i.pagamento === "pago" ? `Pago ${reais(i.valorCentavos)}` : `Pendente ${reais(i.valorCentavos)}`}
-                    </button>
-                  ) : undefined
-                }
-              >
-                {editavel ? (
-                  <button
-                    type="button"
-                    disabled={ocupado === i.pessoaId}
-                    aria-pressed={i.chegou}
-                    onClick={() => alterar(i.pessoaId, { chegou: !i.chegou })}
-                    className={`${botao} min-w-28 ${i.chegou ? "bg-texto text-fundo" : "bg-fundo text-texto"}`}
-                  >
-                    {i.chegou ? "Chegou" : "Marcar chegada"}
-                  </button>
-                ) : (
-                  i.chegou && <span className="text-xs font-semibold">Chegou</span>
-                )}
-              </Linha>
-            ))}
-          </Lista>
-        )}
-      </Secao>
+  const resumo = (cartoes: { n: number | string; t: string; destaque?: boolean }[]) => (
+    <div className="grid grid-cols-3 gap-3 text-center">
+      {cartoes.map((c) => (
+        <div key={c.t} className="rounded-bloco bg-superficie px-2 py-3">
+          <p className={`text-2xl font-bold ${c.destaque ? "text-pendente" : ""}`}>{c.n}</p>
+          <p className="text-xs text-texto-2">{c.t}</p>
+        </div>
+      ))}
+    </div>
+  );
 
-      <Secao titulo="Sem resposta" total={semResposta.length} dica={editavel && semResposta.length ? "Marque quem respondeu no grupo do WhatsApp. Se a pessoa apareceu na quadra, marque a chegada." : undefined}>
-        {semResposta.length === 0 ? (
-          <Vazio>Todos já responderam.</Vazio>
-        ) : (
-          <Lista>
-            {semResposta.map((i) => (
-              <Linha key={i.pessoaId} item={i}>
-                {editavel && (
-                  <div className="flex gap-2">
-                    <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto`} onClick={() => alterar(i.pessoaId, { resposta: "vou" })}>Vai</button>
-                    <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto-2`} onClick={() => alterar(i.pessoaId, { resposta: "nao_vou" })}>Não vai</button>
-                  </div>
-                )}
-              </Linha>
-            ))}
-          </Lista>
-        )}
-        {editavel && semResposta.length > 0 && (
-          <p className="mt-2 text-xs text-texto-2">Chegou sem ter confirmado? Toque em "Vai" e depois em "Marcar chegada".</p>
-        )}
-      </Secao>
+  const pagamentoBotao = (i: Item) => (
+    <button
+      type="button"
+      disabled={!editavel || ocupado === i.pessoaId}
+      onClick={() => pagar(i.pessoaId, i.pagamento !== "pago")}
+      className={`${botao} min-w-32 whitespace-nowrap ${i.pagamento === "pago" ? "bg-texto text-fundo" : "bg-fundo text-pendente"}`}
+    >
+      {i.pagamento === "pago" ? `Pago ${reais(i.valorCentavos)}` : `Receber ${reais(i.valorCentavos)}`}
+    </button>
+  );
 
-      {(naoVao.length > 0 || editavel) && (
-        <Secao titulo="Não vão" total={naoVao.length}>
-          {naoVao.length === 0 ? (
-            <Vazio>Ninguém avisou que não vai.</Vazio>
-          ) : (
+  const adicionar = editavel && (
+    <div className="mt-3">
+      {!novoAvulso.aberto ? (
+        <Botao type="button" variante="secundario" onClick={() => setNovoAvulso({ ...novoAvulso, aberto: true })}>Adicionar avulso novo</Botao>
+      ) : (
+        <form onSubmit={adicionarAvulso} className="space-y-3 rounded-bloco bg-superficie p-4">
+          <Campo rotulo="Nome do avulso" value={novoAvulso.nome} maxLength={80} required onChange={(e) => setNovoAvulso({ ...novoAvulso, nome: e.target.value })} className="bg-fundo" />
+          <Campo rotulo="Celular (opcional)" type="tel" inputMode="tel" value={novoAvulso.celular} onChange={(e) => setNovoAvulso({ ...novoAvulso, celular: e.target.value })} className="bg-fundo" />
+          <Botao type="submit" disabled={ocupado === "novo"}>Adicionar e confirmar</Botao>
+          <Botao type="button" variante="secundario" className="bg-fundo" onClick={() => setNovoAvulso({ aberto: false, nome: "", celular: "" })}>Desistir</Botao>
+        </form>
+      )}
+    </div>
+  );
+
+  // ---------- Aba LISTA: antes do jogo, quem vai e quem não vai ----------
+  if (aba === "lista") {
+    return (
+      <div>
+        <p className="mb-3 text-sm text-texto-2">Antes do jogo. As respostas pelo link aparecem aqui sozinhas; marque também quem respondeu no WhatsApp.</p>
+        {resumo([
+          { n: confirmados.length, t: "vão" },
+          { n: naoVao.length, t: "não vão" },
+          { n: semResposta.length, t: "sem resposta", destaque: semResposta.length > 0 },
+        ])}
+        <div className="mt-3"><Erro>{erro}</Erro></div>
+
+        <Secao titulo="Sem resposta" total={semResposta.length}>
+          {semResposta.length === 0 ? <Vazio>Todos já responderam.</Vazio> : (
             <Lista>
-              {naoVao.map((i) => (
+              {semResposta.map((i) => (
                 <Linha key={i.pessoaId} item={i}>
                   {editavel && (
-                    <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto`} onClick={() => alterar(i.pessoaId, { resposta: "vou" })}>Mudou: vai</button>
+                    <div className="flex gap-2">
+                      <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto`} onClick={() => alterar(i.pessoaId, { resposta: "vou" })}>Vai</button>
+                      <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto-2`} onClick={() => alterar(i.pessoaId, { resposta: "nao_vou" })}>Não vai</button>
+                    </div>
                   )}
                 </Linha>
               ))}
             </Lista>
           )}
         </Secao>
-      )}
 
-      {editavel && (
-        <Secao titulo="Avulsos" total={avulsosDoGrupo.length} dica="Avulsos do grupo que ainda não estão neste jogo, ou alguém novo que apareceu.">
-          {avulsosDoGrupo.length > 0 && (
+        <Secao titulo="Vão" total={confirmados.length}>
+          {confirmados.length === 0 ? <Vazio>Ninguém confirmou ainda.</Vazio> : (
             <Lista>
-              {avulsosDoGrupo.map((a) => (
-                <li key={a.pessoaId} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{a.nome}</p>
-                    <p className="text-xs text-texto-2">Avulso</p>
-                  </div>
-                  <button type="button" disabled={ocupado === a.pessoaId} className={`${botao} bg-fundo text-texto`} onClick={() => avulsoVai(a.pessoaId)}>Vai</button>
-                </li>
+              {confirmados.map((i, n) => (
+                <Linha key={i.pessoaId} item={i} numero={n + 1}>
+                  {editavel && (
+                    <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto-2`} onClick={() => alterar(i.pessoaId, { resposta: "nao_vou" })}>Não vai</button>
+                  )}
+                </Linha>
               ))}
             </Lista>
           )}
-          <div className="mt-3">
-            {!novoAvulso.aberto ? (
-              <Botao type="button" variante="secundario" onClick={() => setNovoAvulso({ ...novoAvulso, aberto: true })}>Adicionar avulso</Botao>
-            ) : (
-              <form onSubmit={adicionarAvulso} className="space-y-3 rounded-bloco bg-superficie p-4">
-                <Campo rotulo="Nome do avulso" value={novoAvulso.nome} maxLength={80} required onChange={(e) => setNovoAvulso({ ...novoAvulso, nome: e.target.value })} className="bg-fundo" />
-                <Campo rotulo="Celular (opcional)" type="tel" inputMode="tel" value={novoAvulso.celular} onChange={(e) => setNovoAvulso({ ...novoAvulso, celular: e.target.value })} className="bg-fundo" />
-                <Botao type="submit" disabled={ocupado === "novo"}>Adicionar e confirmar</Botao>
-                <Botao type="button" variante="secundario" className="bg-fundo" onClick={() => setNovoAvulso({ aberto: false, nome: "", celular: "" })}>Desistir</Botao>
-              </form>
-            )}
-          </div>
         </Secao>
-      )}
 
-      {editavel && confirmados.length > 0 && (
-        <details className="mt-4">
-          <summary className="cursor-pointer py-2 text-sm font-medium text-texto-2">Desfazer uma confirmação</summary>
+        <Secao titulo="Não vão" total={naoVao.length}>
+          {naoVao.length === 0 ? <Vazio>Ninguém avisou que não vai.</Vazio> : (
+            <Lista>
+              {naoVao.map((i) => (
+                <Linha key={i.pessoaId} item={i}>
+                  {editavel && (
+                    <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto`} onClick={() => alterar(i.pessoaId, { resposta: "vou" })}>Vai</button>
+                  )}
+                </Linha>
+              ))}
+            </Lista>
+          )}
+        </Secao>
+
+        {editavel && (
+          <Secao titulo="Avulsos" total={avulsosDoGrupo.length} dica="Avulsos do grupo que ainda não estão neste jogo.">
+            {avulsosDoGrupo.length > 0 && (
+              <Lista>
+                {avulsosDoGrupo.map((a) => (
+                  <li key={a.pessoaId} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2">
+                    <div className="min-w-0"><p className="truncate font-medium">{a.nome}</p><p className="text-xs text-texto-2">Avulso</p></div>
+                    <button type="button" disabled={ocupado === a.pessoaId} className={`${botao} bg-fundo text-texto`} onClick={() => avulsoVai(a.pessoaId)}>Vai</button>
+                  </li>
+                ))}
+              </Lista>
+            )}
+            {adicionar}
+          </Secao>
+        )}
+      </div>
+    );
+  }
+
+  // ---------- Aba QUADRA: conferir quem chegou ----------
+  if (aba === "quadra") {
+    const apareceram = [...semResposta, ...naoVao];
+    return (
+      <div>
+        <p className="mb-3 text-sm text-texto-2">Na quadra. Toque em quem chegou.</p>
+        {resumo([
+          { n: confirmados.length, t: "confirmados" },
+          { n: chegaram, t: "chegaram" },
+          { n: confirmados.length - chegaram, t: "faltam chegar", destaque: confirmados.length - chegaram > 0 },
+        ])}
+        <div className="mt-3"><Erro>{erro}</Erro></div>
+
+        <Secao titulo="Confirmados" total={confirmados.length}>
+          {confirmados.length === 0 ? <Vazio>Ninguém confirmou. Use a aba Lista ou marque abaixo quem apareceu.</Vazio> : (
+            <Lista>
+              {confirmados.map((i, n) => (
+                <Linha key={i.pessoaId} item={i} numero={n + 1}>
+                  {editavel ? (
+                    <button
+                      type="button"
+                      disabled={ocupado === i.pessoaId}
+                      aria-pressed={i.chegou}
+                      onClick={() => alterar(i.pessoaId, { chegou: !i.chegou })}
+                      className={`${botao} min-w-28 ${i.chegou ? "bg-texto text-fundo" : "bg-fundo text-texto"}`}
+                    >
+                      {i.chegou ? "Chegou" : "Marcar chegada"}
+                    </button>
+                  ) : i.chegou && <span className="text-xs font-semibold">Chegou</span>}
+                </Linha>
+              ))}
+            </Lista>
+          )}
+        </Secao>
+
+        {editavel && (
+          <Secao titulo="Apareceu sem confirmar?" total={apareceram.length + avulsosDoGrupo.length}>
+            <details className="rounded-bloco bg-superficie">
+              <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-texto-2">Mostrar quem não confirmou</summary>
+              <ul className="divide-y divide-linha border-t border-linha">
+                {apareceram.map((i) => (
+                  <Linha key={i.pessoaId} item={i}>
+                    <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto`} onClick={() => alterar(i.pessoaId, { chegou: true })}>Chegou</button>
+                  </Linha>
+                ))}
+                {avulsosDoGrupo.map((a) => (
+                  <li key={a.pessoaId} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2">
+                    <div className="min-w-0"><p className="truncate font-medium">{a.nome}</p><p className="text-xs text-texto-2">Avulso</p></div>
+                    <button type="button" disabled={ocupado === a.pessoaId} className={`${botao} bg-fundo text-texto`} onClick={() => avulsoVai(a.pessoaId)}>Vai</button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+            {adicionar}
+          </Secao>
+        )}
+      </div>
+    );
+  }
+
+  // ---------- Aba PAGAMENTOS: avulsos ----------
+  return (
+    <div>
+      <p className="mb-3 text-sm text-texto-2">Avulsos deste jogo. Fixos dividem a quadra no fechamento do mês.</p>
+      {resumo([
+        { n: avulsosConfirmados.length, t: "avulsos" },
+        { n: reais(recebido), t: "recebido" },
+        { n: reais(pendentes.reduce((s, i) => s + i.valorCentavos, 0)), t: "a receber", destaque: pendentes.length > 0 },
+      ])}
+      <div className="mt-3"><Erro>{erro}</Erro></div>
+      <Secao titulo="Avulsos" total={avulsosConfirmados.length} dica={avulsosConfirmados.length ? "Toque quando o avulso pagar." : undefined}>
+        {avulsosConfirmados.length === 0 ? <Vazio>Nenhum avulso com valor a pagar neste jogo.</Vazio> : (
           <Lista>
-            {confirmados.map((i) => (
-              <Linha key={i.pessoaId} item={i}>
-                <div className="flex gap-2">
-                  <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto-2`} onClick={() => alterar(i.pessoaId, { resposta: "sem_resposta" })}>Sem resposta</button>
-                  <button type="button" disabled={ocupado === i.pessoaId} className={`${botao} bg-fundo text-texto-2`} onClick={() => alterar(i.pessoaId, { resposta: "nao_vou" })}>Não vai</button>
-                </div>
-              </Linha>
+            {avulsosConfirmados.map((i) => (
+              <Linha key={i.pessoaId} item={i}>{pagamentoBotao(i)}</Linha>
             ))}
           </Lista>
-        </details>
-      )}
+        )}
+      </Secao>
     </div>
   );
 }

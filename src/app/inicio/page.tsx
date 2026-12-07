@@ -7,6 +7,8 @@ import { ROTULO_STATUS } from "@/lib/encontros";
 import { dataCurta, faixaHorario } from "@/lib/datas";
 import { Bloco, LinkBotao, Status, Topo } from "@/components/ui";
 import { BotaoSair } from "@/components/BotaoSair";
+import { RespostaJogador } from "@/components/RespostaJogador";
+import Link from "next/link";
 import { OpcoesGrupo } from "@/components/OpcoesGrupo";
 
 export const metadata: Metadata = { title: "Próximo jogo" };
@@ -26,7 +28,7 @@ export default async function Inicio() {
       <h1 className="mb-6 mt-1 text-2xl font-bold tracking-tight">Próximo jogo</h1>
       {jogos.length === 0 && <Bloco><p className="text-texto-2">Você ainda não participa de nenhum grupo.</p></Bloco>}
       <ul className="space-y-3">
-        {jogos.map(({ grupo, encontro }) => (
+        {jogos.map(({ grupo, encontro, resposta, prazoAberto, confirmados }) => (
           <li key={grupo.id}>
             <Bloco>
               <p className="text-sm font-medium text-texto-2">{grupo.nome}</p>
@@ -38,6 +40,15 @@ export default async function Inicio() {
                   <div className="mt-2"><Status status={encontro.status} rotulo={ROTULO_STATUS[encontro.status]} /></div>
                   {encontro.status === "cancelado" && encontro.motivo_cancelamento && (
                     <p className="mt-1 text-sm">Motivo: {encontro.motivo_cancelamento}</p>
+                  )}
+                  {encontro.status !== "cancelado" && (
+                    <div className="mt-4 space-y-3">
+                      <RespostaJogador token={encontro.token_link} resposta={resposta} prazoAberto={prazoAberto} />
+                      <Link href={`/e/${encontro.token_link}`} className="flex min-h-10 items-center justify-between text-sm font-medium text-texto-2">
+                        <span>{confirmados} {confirmados === 1 ? "confirmado" : "confirmados"} · ver lista</span>
+                        <span aria-hidden>›</span>
+                      </Link>
+                    </div>
                   )}
                 </>
               ) : (

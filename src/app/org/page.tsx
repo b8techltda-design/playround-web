@@ -25,7 +25,7 @@ export default async function Org() {
               </div>
               <span aria-hidden className="text-lg text-texto-2">›</span>
             </Link>
-            <Link href={`/org/grupos/${grupo.id}#opcoes`} className="flex items-center border-l border-linha px-4 text-sm font-medium text-texto-2">
+            <Link href={`/org/grupos/${grupo.id}?aba=ajustes`} className="flex items-center border-l border-linha px-4 text-sm font-medium text-texto-2">
               Opções
             </Link>
           </li>
