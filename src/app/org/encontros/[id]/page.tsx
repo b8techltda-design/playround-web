@@ -45,10 +45,11 @@ export default async function Jogo({ params }: { params: Promise<{ id: string }>
       {!cancelado && (
         <>
           <PresencaJogo
-            key={JSON.stringify([...lista.confirmados, ...lista.semResposta, ...lista.naoVao].map((i) => [i.pessoaId, i.resposta, i.chegou]))}
+            key={JSON.stringify([...lista.confirmados, ...lista.semResposta, ...lista.naoVao].map((i) => [i.pessoaId, i.resposta, i.chegou, i.pagamento]))}
             encontroId={enc.id}
             itens={[...lista.confirmados, ...lista.semResposta, ...lista.naoVao]}
             editavel={enc.status !== "encerrado"}
+            avulsosDoGrupo={lista.avulsosDoGrupo}
           />
 
           <h2 className="mb-1 mt-8 text-lg font-bold">Link deste jogo</h2>

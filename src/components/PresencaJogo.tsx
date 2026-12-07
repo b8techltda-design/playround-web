@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { enviar } from "./enviar";
 import { vibrar } from "@/lib/dispositivo";
-import { Erro } from "./ui";
+import { Botao, Campo, Erro } from "./ui";
+import { reais } from "@/lib/dinheiro";
 
 type Item = {
   pessoaId: string;
@@ -13,17 +14,54 @@ type Item = {
   respondidoEm: string | null;
   chegou: boolean;
   pagamento: "isento" | "pendente" | "pago" | null;
+  valorCentavos: number;
 };
 
 const TIPO: Record<Item["tipo"], string> = { organizacao: "Organização", fixo: "Fixo", avulso: "Avulso" };
 const porNome = (a: Item, b: Item) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true });
 
 // Antes do jogo: marcar quem vai / não vai. Na quadra: conferir quem chegou.
-export function PresencaJogo({ encontroId, itens: inicial, editavel }: { encontroId: string; itens: Item[]; editavel: boolean }) {
+export function PresencaJogo({ encontroId, itens: inicial, editavel, avulsosDoGrupo = [] }: { encontroId: string; itens: Item[]; editavel: boolean; avulsosDoGrupo?: { pessoaId: string; nome: string }[] }) {
   const router = useRouter();
   const [itens, setItens] = useState(inicial);
   const [ocupado, setOcupado] = useState<string>();
   const [erro, setErro] = useState<string>();
+  const [novoAvulso, setNovoAvulso] = useState<{ aberto: boolean; nome: string; celular: string }>({ aberto: false, nome: "", celular: "" });
+
+  async function pagar(pessoaId: string, pago: boolean) {
+    setErro(undefined);
+    setOcupado(pessoaId);
+    const antes = itens;
+    setItens((l) => l.map((i) => (i.pessoaId === pessoaId ? { ...i, pagamento: pago ? "pago" : "pendente" } : i)));
+    const r = await enviar(`/api/org/encontros/${encontroId}/pagamento`, "POST", { pessoaId, pago });
+    setOcupado(undefined);
+    if (!r.ok) {
+      setItens(antes);
+      return setErro(r.erro);
+    }
+    if (pago) vibrar(25);
+    router.refresh();
+  }
+
+  async function adicionarAvulso(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(undefined);
+    setOcupado("novo");
+    const r = await enviar(`/api/org/encontros/${encontroId}/avulso`, "POST", { nome: novoAvulso.nome, celular: novoAvulso.celular });
+    setOcupado(undefined);
+    if (!r.ok) return setErro(r.erro);
+    setNovoAvulso({ aberto: false, nome: "", celular: "" });
+    router.refresh();
+  }
+
+  async function avulsoVai(pessoaId: string) {
+    setErro(undefined);
+    setOcupado(pessoaId);
+    const r = await enviar(`/api/org/encontros/${encontroId}/presenca`, "POST", { pessoaId, resposta: "vou" });
+    setOcupado(undefined);
+    if (!r.ok) return setErro(r.erro);
+    router.refresh();
+  }
 
   async function alterar(pessoaId: string, mudanca: { resposta?: Item["resposta"]; chegou?: boolean }) {
     setErro(undefined);
@@ -72,13 +110,29 @@ export function PresencaJogo({ encontroId, itens: inicial, editavel }: { encontr
       </div>
       <div className="mt-3"><Erro>{erro}</Erro></div>
 
-      <Secao titulo="Confirmados" total={confirmados.length} dica={editavel && confirmados.length ? "Na quadra, toque em quem chegou." : undefined}>
+      <Secao titulo="Confirmados" total={confirmados.length} dica={editavel && confirmados.length ? "Na quadra, toque em quem chegou. Avulso: toque no valor quando pagar." : undefined}>
         {confirmados.length === 0 ? (
           <Vazio>Ninguém confirmou ainda.</Vazio>
         ) : (
           <Lista>
             {confirmados.map((i, n) => (
-              <Linha key={i.pessoaId} item={i} numero={n + 1}>
+              <Linha
+                key={i.pessoaId}
+                item={i}
+                numero={n + 1}
+                extra={
+                  i.tipo === "avulso" && i.pagamento && i.pagamento !== "isento" ? (
+                    <button
+                      type="button"
+                      disabled={!editavel || ocupado === i.pessoaId}
+                      onClick={() => pagar(i.pessoaId, i.pagamento !== "pago")}
+                      className={`mt-1 inline-flex min-h-8 items-center whitespace-nowrap rounded-campo px-2 text-xs font-semibold ${i.pagamento === "pago" ? "bg-fundo text-texto" : "bg-fundo text-pendente"}`}
+                    >
+                      {i.pagamento === "pago" ? `Pago ${reais(i.valorCentavos)}` : `Pendente ${reais(i.valorCentavos)}`}
+                    </button>
+                  ) : undefined
+                }
+              >
                 {editavel ? (
                   <button
                     type="button"
@@ -138,6 +192,36 @@ export function PresencaJogo({ encontroId, itens: inicial, editavel }: { encontr
         </Secao>
       )}
 
+      {editavel && (
+        <Secao titulo="Avulsos" total={avulsosDoGrupo.length} dica="Avulsos do grupo que ainda não estão neste jogo, ou alguém novo que apareceu.">
+          {avulsosDoGrupo.length > 0 && (
+            <Lista>
+              {avulsosDoGrupo.map((a) => (
+                <li key={a.pessoaId} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{a.nome}</p>
+                    <p className="text-xs text-texto-2">Avulso</p>
+                  </div>
+                  <button type="button" disabled={ocupado === a.pessoaId} className={`${botao} bg-fundo text-texto`} onClick={() => avulsoVai(a.pessoaId)}>Vai</button>
+                </li>
+              ))}
+            </Lista>
+          )}
+          <div className="mt-3">
+            {!novoAvulso.aberto ? (
+              <Botao type="button" variante="secundario" onClick={() => setNovoAvulso({ ...novoAvulso, aberto: true })}>Adicionar avulso</Botao>
+            ) : (
+              <form onSubmit={adicionarAvulso} className="space-y-3 rounded-bloco bg-superficie p-4">
+                <Campo rotulo="Nome do avulso" value={novoAvulso.nome} maxLength={80} required onChange={(e) => setNovoAvulso({ ...novoAvulso, nome: e.target.value })} className="bg-fundo" />
+                <Campo rotulo="Celular (opcional)" type="tel" inputMode="tel" value={novoAvulso.celular} onChange={(e) => setNovoAvulso({ ...novoAvulso, celular: e.target.value })} className="bg-fundo" />
+                <Botao type="submit" disabled={ocupado === "novo"}>Adicionar e confirmar</Botao>
+                <Botao type="button" variante="secundario" className="bg-fundo" onClick={() => setNovoAvulso({ aberto: false, nome: "", celular: "" })}>Desistir</Botao>
+              </form>
+            )}
+          </div>
+        </Secao>
+      )}
+
       {editavel && confirmados.length > 0 && (
         <details className="mt-4">
           <summary className="cursor-pointer py-2 text-sm font-medium text-texto-2">Desfazer uma confirmação</summary>
@@ -178,17 +262,15 @@ function Vazio({ children }: { children: React.ReactNode }) {
   return <p className="rounded-bloco bg-superficie p-4 text-sm text-texto-2">{children}</p>;
 }
 
-function Linha({ item, numero, children }: { item: Item; numero?: number; children?: React.ReactNode }) {
+function Linha({ item, numero, children, extra }: { item: Item; numero?: number; children?: React.ReactNode; extra?: React.ReactNode }) {
   return (
     <li className="flex min-h-14 items-center justify-between gap-3 px-4 py-2">
       <div className="flex min-w-0 items-center gap-3">
         {numero !== undefined && <span className="w-5 shrink-0 text-right text-sm text-texto-2">{numero}</span>}
         <div className="min-w-0">
           <p className="truncate font-medium">{item.nome}</p>
-          <p className="text-xs text-texto-2">
-            {TIPO[item.tipo]}
-            {item.pagamento === "pendente" && <span className="text-pendente"> · pagamento pendente</span>}
-          </p>
+          <p className="text-xs text-texto-2">{TIPO[item.tipo]}</p>
+          {extra}
         </div>
       </div>
       <div className="shrink-0">{children}</div>

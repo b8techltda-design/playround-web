@@ -9,6 +9,7 @@ export type ItemPresenca = {
   respondidoEm: string | null;
   chegou: boolean;
   pagamento: "isento" | "pendente" | "pago" | null;
+  valorCentavos: number;
 };
 
 export type ListaPresenca = {
@@ -16,6 +17,8 @@ export type ListaPresenca = {
   naoVao: ItemPresenca[];
   semResposta: ItemPresenca[];
   chegaram: number;
+  /** Avulsos do grupo que ainda não estão neste jogo. */
+  avulsosDoGrupo: { pessoaId: string; nome: string }[];
 };
 
 // Lista de presença do encontro: membros que jogam (fixos e organização) mais
@@ -23,7 +26,7 @@ export type ListaPresenca = {
 export async function listaDoEncontro(encontro: { id: string; grupo_id: string }): Promise<ListaPresenca> {
   const [{ data: membros, error: e1 }, { data: presencas, error: e2 }] = await Promise.all([
     db().from("membro").select("papel, joga, ativo, pessoa:pessoa_id(id,nome)").eq("grupo_id", encontro.grupo_id),
-    db().from("presenca").select("pessoa_id, tipo, resposta, respondido_em, chegou, pagamento, pessoa:pessoa_id(id,nome)").eq("encontro_id", encontro.id),
+    db().from("presenca").select("pessoa_id, tipo, resposta, respondido_em, chegou, pagamento, valor_centavos, pessoa:pessoa_id(id,nome)").eq("encontro_id", encontro.id),
   ]);
   if (e1) throw e1;
   if (e2) throw e2;
@@ -34,7 +37,7 @@ export async function listaDoEncontro(encontro: { id: string; grupo_id: string }
     if (!m.ativo || !m.joga || m.papel === "avulso" || !m.pessoa) continue;
     porPessoa.set(m.pessoa.id, {
       pessoaId: m.pessoa.id, nome: m.pessoa.nome, tipo: m.papel,
-      resposta: "sem_resposta", respondidoEm: null, chegou: false, pagamento: null,
+      resposta: "sem_resposta", respondidoEm: null, chegou: false, pagamento: null, valorCentavos: 0,
     });
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,7 +47,7 @@ export async function listaDoEncontro(encontro: { id: string; grupo_id: string }
       pessoaId: p.pessoa_id,
       nome: p.pessoa?.nome ?? base?.nome ?? "",
       tipo: base?.tipo === "organizacao" ? "organizacao" : p.tipo,
-      resposta: p.resposta, respondidoEm: p.respondido_em, chegou: p.chegou, pagamento: p.pagamento,
+      resposta: p.resposta, respondidoEm: p.respondido_em, chegou: p.chegou, pagamento: p.pagamento, valorCentavos: p.valor_centavos ?? 0,
     });
   }
 
@@ -58,6 +61,11 @@ export async function listaDoEncontro(encontro: { id: string; grupo_id: string }
     naoVao: todos.filter((i) => i.resposta === "nao_vou").sort(porNome),
     semResposta: todos.filter((i) => i.resposta === "sem_resposta").sort(porNome),
     chegaram: todos.filter((i) => i.chegou).length,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    avulsosDoGrupo: ((membros ?? []) as any[])
+      .filter((m) => m.ativo && m.papel === "avulso" && m.pessoa && !porPessoa.has(m.pessoa.id))
+      .map((m) => ({ pessoaId: m.pessoa.id as string, nome: m.pessoa.nome as string }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true })),
   };
 }
 

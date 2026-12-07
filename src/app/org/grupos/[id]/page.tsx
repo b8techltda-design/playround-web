@@ -12,7 +12,7 @@ import { NovoJogo } from "@/components/NovoJogo";
 import { Repeticoes } from "@/components/Repeticoes";
 import { OpcoesGrupo } from "@/components/OpcoesGrupo";
 import { SemAcesso } from "@/components/SemAcesso";
-import { Topo } from "@/components/ui";
+import { LinkBotao, Topo } from "@/components/ui";
 
 export default async function Agenda({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -38,7 +38,12 @@ export default async function Agenda({ params }: { params: Promise<{ id: string 
       <p className="text-sm font-medium text-texto-2">{grupo.modalidade?.nome}{grupo.homologacao ? " · homologação" : ""}</p>
       <h1 className="mt-1 text-2xl font-bold tracking-tight">{grupo.nome}</h1>
 
-      <div className="mt-6">
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <LinkBotao href={`/org/grupos/${id}/financeiro`} variante="secundario">Financeiro</LinkBotao>
+        <LinkBotao href={`/org/grupos/${id}/configuracoes`} variante="secundario">Valores</LinkBotao>
+      </div>
+
+      <div className="mt-3">
         <NovoJogo
           grupoId={id}
           locais={locais ?? []}
