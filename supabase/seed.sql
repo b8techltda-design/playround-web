@@ -42,7 +42,9 @@ begin
   values (v_grupo, v_local, 3, '20:00', '22:00', v_hoje)
   returning id into v_agenda;
 
-  -- Organizadora (também joga)
+  -- Organizadora (também joga). Celular e e-mail abaixo são fictícios: o repositório é público.
+  -- Os dados reais da organizadora ficam só no banco. Para recriar o grupo, troque estes valores
+  -- localmente antes de rodar o seed e não faça commit da troca.
   insert into public.pessoa (nome, celular, email)
   values ('Bruna Holsbach', '+5500900000999', 'organizadora@exemplo.com.br')
   on conflict (celular) do update set email = excluded.email
