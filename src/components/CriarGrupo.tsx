@@ -19,6 +19,7 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
   const [horaInicio, setHoraInicio] = useState("20:00");
   const [horaFim, setHoraFim] = useState("22:00");
   const [repetir, setRepetir] = useState(true);
+  const [acesso, setAcesso] = useState<"aberto" | "fechado" | null>(null);
   const [erro, setErro] = useState<string>();
   const [enviando, setEnviando] = useState(false);
 
@@ -26,7 +27,8 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
     e.preventDefault();
     setErro(undefined);
     if (passo === 1 && !nome.trim()) return setErro("Dê um nome ao grupo.");
-    if (passo === 2 && joga === null) return setErro("Escolha uma opção.");
+    if (passo === 2 && joga === null) return setErro("Responda se você também vai jogar.");
+    if (passo === 2 && acesso === null) return setErro("Escolha quem pode entrar no grupo.");
     if (passo < 3) return setPasso(passo + 1);
     criar();
   }
@@ -34,7 +36,7 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
   async function criar() {
     if (horaFim <= horaInicio) return setErro("O fim precisa ser depois do início.");
     setEnviando(true);
-    const r = await enviar("/api/org/grupos", "POST", { nome, modalidadeId, joga, quadra, endereco, diaSemana, horaInicio, horaFim, repetir });
+    const r = await enviar("/api/org/grupos", "POST", { nome, modalidadeId, joga, quadra, endereco, diaSemana, horaInicio, horaFim, repetir, acesso });
     if (!r.ok) {
       setEnviando(false);
       return setErro(r.erro);
@@ -60,7 +62,8 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
 
       {passo === 2 && (
         <>
-          <h1 className="text-2xl font-bold tracking-tight">Você também vai jogar?</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Como o grupo funciona</h1>
+          <p className="text-sm font-medium text-texto-2">Você também vai jogar?</p>
           <div className="grid grid-cols-2 gap-3">
             {[{ v: true, t: "Sim" }, { v: false, t: "Não" }].map((o) => (
               <button
@@ -71,6 +74,24 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
                 className={`min-h-14 rounded-campo text-base font-semibold ${joga === o.v ? "bg-texto text-fundo" : "bg-superficie text-texto"}`}
               >
                 {o.t}
+              </button>
+            ))}
+          </div>
+          <p className="pt-2 text-sm font-medium text-texto-2">Quem pode entrar no grupo?</p>
+          <div className="space-y-3">
+            {[
+              { v: "fechado" as const, t: "Fechado", d: "Só entra quem recebeu o link, e você aprova cada entrada." },
+              { v: "aberto" as const, t: "Aberto", d: "Qualquer pessoa com o link entra e já pode confirmar a vaga." },
+            ].map((o) => (
+              <button
+                key={o.v}
+                type="button"
+                onClick={() => setAcesso(o.v)}
+                aria-pressed={acesso === o.v}
+                className={`block w-full rounded-campo p-4 text-left ${acesso === o.v ? "bg-texto text-fundo" : "bg-superficie text-texto"}`}
+              >
+                <span className="block text-base font-semibold">{o.t}</span>
+                <span className={`block text-sm ${acesso === o.v ? "opacity-80" : "text-texto-2"}`}>{o.d}</span>
               </button>
             ))}
           </div>

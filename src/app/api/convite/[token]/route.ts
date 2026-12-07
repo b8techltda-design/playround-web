@@ -20,8 +20,8 @@ export const POST = rota(async (req: Request, ctx: { params: Promise<{ token: st
   if (c.consentimento !== true) return erro(400, "É preciso aceitar o uso dos dados para continuar.");
   const pessoa = await obterOuCriarPessoa(nome, celular);
   await registrarConsentimento(pessoa.id, ipDaRequisicao(req));
-  await entrarNoGrupo(grupo.id, pessoa.id, "fixo");
+  const situacao = await entrarNoGrupo(grupo.id, pessoa.id, "fixo");
   await criarSessao(pessoa.id);
-  log.info("entrada por convite", { grupo: grupo.id });
-  return NextResponse.json({ ok: true });
+  log.info("entrada por convite", { grupo: grupo.id, situacao });
+  return NextResponse.json({ ok: true, situacao });
 });

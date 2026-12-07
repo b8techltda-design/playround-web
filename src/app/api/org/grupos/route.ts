@@ -26,11 +26,12 @@ export const POST = rota(async (req: Request) => {
   const { data: mod } = await db().from("modalidade").select("id").eq("id", modalidadeId).maybeSingle();
   if (!mod) return erro(400, "Escolha a modalidade.");
   if (typeof c.joga !== "boolean") return erro(400, "Responda se você também vai jogar.");
+  if (c.acesso !== "aberto" && c.acesso !== "fechado") return erro(400, "Escolha quem pode entrar no grupo.");
   if (!quadra) return erro(400, "Informe a quadra.");
   if (!Number.isInteger(diaSemana) || diaSemana < 0 || diaSemana > 6) return erro(400, "Escolha o dia da semana.");
   if (!HORA.test(horaInicio) || !HORA.test(horaFim) || horaFim <= horaInicio) return erro(400, "Confira o horário de início e fim.");
   const id = await criarGrupo(org.pessoa.id, {
-    nome, modalidadeId, joga: c.joga, quadra, repetir: c.repetir !== false, endereco: texto(c.endereco, 160), diaSemana, horaInicio, horaFim,
+    nome, modalidadeId, joga: c.joga, quadra, repetir: c.repetir !== false, acesso: c.acesso, endereco: texto(c.endereco, 160), diaSemana, horaInicio, horaFim,
   });
   return NextResponse.json({ id });
 });

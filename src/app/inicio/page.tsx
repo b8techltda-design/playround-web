@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { pessoaDaSessao } from "@/lib/sessao";
 import { buscarPessoa } from "@/lib/pessoas";
 import { proximosJogos } from "@/lib/jogos";
+import { pedidosDaPessoa } from "@/lib/grupos";
 import { ROTULO_STATUS } from "@/lib/encontros";
 import { dataCurta, faixaHorario } from "@/lib/datas";
 import { Bloco, LinkBotao, Status, Topo } from "@/components/ui";
@@ -19,14 +20,21 @@ export default async function Inicio() {
   const pessoaId = await pessoaDaSessao();
   const pessoa = pessoaId ? await buscarPessoa(pessoaId) : null;
   if (!pessoa) redirect("/");
-  const jogos = await proximosJogos(pessoa.id);
+  const [jogos, aguardando] = await Promise.all([proximosJogos(pessoa.id), pedidosDaPessoa(pessoa.id)]);
   const organiza = jogos.some((j) => j.papel === "organizacao");
   return (
     <main>
       <Topo><BotaoSair /></Topo>
       <p className="text-texto-2">Olá, {pessoa.nome.split(" ")[0]}</p>
       <h1 className="mb-6 mt-1 text-2xl font-bold tracking-tight">Próximo jogo</h1>
-      {jogos.length === 0 && <Bloco><p className="text-texto-2">Você ainda não participa de nenhum grupo.</p></Bloco>}
+      {aguardando.map((g) => (
+        <Bloco key={g.id} className="mb-3">
+          <p className="text-sm font-medium text-texto-2">{g.nome}</p>
+          <p className="mt-1 font-semibold text-pendente">Aguardando aprovação</p>
+          <p className="text-sm text-texto-2">A organização precisa aprovar sua entrada. Depois disso os jogos aparecem aqui.</p>
+        </Bloco>
+      ))}
+      {jogos.length === 0 && aguardando.length === 0 && <Bloco><p className="text-texto-2">Você ainda não participa de nenhum grupo.</p></Bloco>}
       <ul className="space-y-3">
         {jogos.map(({ grupo, encontro, resposta, prazoAberto, confirmados }) => (
           <li key={grupo.id}>

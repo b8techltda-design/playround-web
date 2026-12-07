@@ -11,6 +11,12 @@ export const PATCH = rota(async (req: Request, ctx: { params: Promise<{ id: stri
   await exigirOrganizacao(id);
   const c = await corpoJson(req);
 
+  if (c.acesso !== undefined) {
+    if (c.acesso !== "aberto" && c.acesso !== "fechado") return erro(400, "Regra de entrada inválida.");
+    const { error } = await db().from("grupo").update({ acesso: c.acesso }).eq("id", id);
+    if (error) throw error;
+  }
+
   if (c.valorAvulso !== undefined) {
     const v = lerReais(c.valorAvulso);
     if (v === null) return erro(400, "Valor do avulso inválido.");

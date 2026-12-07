@@ -3,7 +3,7 @@ import { corpoJson, erro, rota } from "@/lib/api";
 import { encontroPorToken } from "@/lib/encontros";
 import { entrarNoGrupo } from "@/lib/grupos";
 import { pessoaDaSessao } from "@/lib/sessao";
-import { ErroPresenca, prazoAberto, registrarPresenca } from "@/lib/resposta";
+import { ErroPresenca, guardarPedidoDeVaga, prazoAberto, registrarPresenca } from "@/lib/resposta";
 import { db } from "@/lib/supabase/admin";
 
 // O jogador responde "vou" ou "não vou" pelo link do jogo, até o prazo da regra do grupo.
@@ -19,12 +19,18 @@ export const POST = rota(async (req: Request, ctx: { params: Promise<{ token: st
   if (!(await prazoAberto(enc))) {
     return erro(409, enc.status === "cancelado" ? "Este jogo foi cancelado." : "O prazo para responder terminou. Fale com a organização.");
   }
-  const { data: membro, error } = await db().from("membro").select("ativo").eq("grupo_id", enc.grupo.id).eq("pessoa_id", pessoaId).maybeSingle();
+  const { data: membro, error } = await db().from("membro").select("ativo, situacao").eq("grupo_id", enc.grupo.id).eq("pessoa_id", pessoaId).maybeSingle();
   if (error) throw error;
-  if (!membro || !membro.ativo) {
+  const aprovado = !!membro?.ativo && membro.situacao === "aprovado";
+  if (!aprovado) {
     // Quem não é do grupo e não vai: nada a registrar.
-    if (r === "nao_vou") return NextResponse.json({ ok: true, resposta: r });
-    await entrarNoGrupo(enc.grupo.id, pessoaId, "avulso");
+    if (r === "nao_vou" && membro?.situacao !== "pendente") return NextResponse.json({ ok: true, resposta: r });
+    // Grupo aberto entra direto; grupo fechado vira pedido para a organização aprovar.
+    const situacao = membro?.situacao === "pendente" ? "pendente" : await entrarNoGrupo(enc.grupo.id, pessoaId, "avulso");
+    if (situacao === "pendente") {
+      await guardarPedidoDeVaga(enc.id, pessoaId, r);
+      return NextResponse.json({ ok: true, resposta: r, pendente: true });
+    }
   }
   try {
     return NextResponse.json({ ok: true, ...(await registrarPresenca(enc, pessoaId, { resposta: r })) });

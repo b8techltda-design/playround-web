@@ -11,6 +11,7 @@ export function RespostaJogador({ token, resposta: inicial, prazoAberto }: { tok
   const [resposta, setResposta] = useState(inicial);
   const [erro, setErro] = useState<string>();
   const [enviando, setEnviando] = useState(false);
+  const [aviso, setAviso] = useState<string>();
 
   async function responder(r: "vou" | "nao_vou") {
     if (r === resposta) return;
@@ -25,6 +26,7 @@ export function RespostaJogador({ token, resposta: inicial, prazoAberto }: { tok
       return setErro(res.erro);
     }
     vibrar(25);
+    if (res.dados?.pendente && r === "vou") setAviso("Pedido enviado. A organização vai aprovar sua entrada.");
     router.refresh();
   }
 
@@ -44,6 +46,7 @@ export function RespostaJogador({ token, resposta: inicial, prazoAberto }: { tok
         <button type="button" disabled={enviando} aria-pressed={resposta === "vou"} className={estilo(resposta === "vou")} onClick={() => responder("vou")}>Vou</button>
         <button type="button" disabled={enviando} aria-pressed={resposta === "nao_vou"} className={estilo(resposta === "nao_vou")} onClick={() => responder("nao_vou")}>Não vou</button>
       </div>
+      {aviso && <p className="text-sm font-medium">{aviso}</p>}
       <Erro>{erro}</Erro>
     </div>
   );

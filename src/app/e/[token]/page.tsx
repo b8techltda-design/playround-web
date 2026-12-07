@@ -64,11 +64,14 @@ export default async function EncontroPublico({ params }: P) {
     listaDoEncontro({ id: e.id, grupo_id: e.grupo.id }),
     prazoAberto({ id: e.id, grupo_id: e.grupo.id, data: e.data, hora_inicio: e.hora_inicio, status: e.status }),
     db().from("presenca").select("resposta, tipo, pagamento, valor_centavos").eq("encontro_id", e.id).eq("pessoa_id", pessoa.id).maybeSingle(),
-    db().from("membro").select("papel, ativo").eq("grupo_id", e.grupo.id).eq("pessoa_id", pessoa.id).maybeSingle(),
+    db().from("membro").select("papel, ativo, situacao").eq("grupo_id", e.grupo.id).eq("pessoa_id", pessoa.id).maybeSingle(),
   ]);
   const resposta = (minha?.resposta ?? "sem_resposta") as "vou" | "nao_vou" | "sem_resposta";
   const cancelado = e.status === "cancelado";
-  const ehMembro = !!membro?.ativo;
+  const ehMembro = !!membro?.ativo && membro.situacao === "aprovado";
+  const pendente = membro?.situacao === "pendente";
+  const { data: grupoInfo } = await db().from("grupo").select("acesso").eq("id", e.grupo.id).single();
+  const fechado = grupoInfo?.acesso === "fechado";
 
   return (
     <main>
@@ -78,7 +81,16 @@ export default async function EncontroPublico({ params }: P) {
       {!cancelado && (
         <section className="mt-6">
           <h2 className="mb-1 text-lg font-bold">{pessoa.nome.split(" ")[0]}, você vai?</h2>
-          {!ehMembro && <p className="mb-3 text-sm text-texto-2">Você ainda não é do grupo. Ao confirmar, entra como avulso.</p>}
+          {pendente && (
+            <p className="mb-3 text-sm font-medium text-pendente">Seu pedido para entrar no grupo está aguardando a organização. Sua resposta fica guardada e passa a valer quando for aprovada.</p>
+          )}
+          {!ehMembro && !pendente && (
+            <p className="mb-3 text-sm text-texto-2">
+              {fechado
+                ? "Este grupo é fechado. Ao confirmar, você pede para entrar como avulso e a organização aprova."
+                : "Você ainda não é do grupo. Ao confirmar, entra como avulso."}
+            </p>
+          )}
           <div className={ehMembro ? "mt-3" : ""}>
             <RespostaJogador token={token} resposta={resposta} prazoAberto={aberto} />
           </div>

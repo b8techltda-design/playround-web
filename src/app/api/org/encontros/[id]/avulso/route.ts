@@ -33,7 +33,8 @@ export const POST = rota(async (req: Request, ctx: { params: Promise<{ id: strin
     pessoaId = data.id;
   }
   const { data: membro } = await db().from("membro").select("papel").eq("grupo_id", enc.grupo_id).eq("pessoa_id", pessoaId).maybeSingle();
-  if (!membro) await entrarNoGrupo(enc.grupo_id, pessoaId!, "avulso");
+  // Adicionado pela organização: entra aprovado, mesmo em grupo fechado.
+  await entrarNoGrupo(enc.grupo_id, pessoaId!, membro?.papel === "fixo" ? "fixo" : "avulso", true);
   const tipo = membro && membro.papel !== "avulso" ? "fixo" : "avulso";
   const valor = tipo === "avulso" ? Number((await regrasEfetivas(enc)).valor_avulso_centavos?.valor ?? 0) || 0 : 0;
   const { error } = await db().from("presenca").upsert({

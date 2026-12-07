@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { exigirOrgPagina } from "@/lib/paginaOrg";
-import { grupoPorId } from "@/lib/grupos";
+import { grupoPorId, membrosDoGrupo, pedidosPendentes } from "@/lib/grupos";
+import { PedidosEntrada } from "@/components/PedidosEntrada";
+import { AcessoGrupo } from "@/components/AcessoGrupo";
 import { garantirEncontros, listarAgendas, listarEncontros, ROTULO_STATUS } from "@/lib/encontros";
 import { dataCurta, faixaHorario, hojeBrasilia, nomeDia } from "@/lib/datas";
 import { urlDoSite } from "@/lib/site";
@@ -17,12 +19,12 @@ import { Abas } from "@/components/Abas";
 import { pendentesDoGrupo } from "@/lib/financeiro";
 import { reais } from "@/lib/dinheiro";
 
-type Aba = "jogos" | "convidar" | "dinheiro" | "ajustes";
+type Aba = "jogos" | "pessoas" | "dinheiro" | "ajustes";
 
 export default async function Agenda({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string }> }) {
   const { id } = await params;
   const q = (await searchParams).aba;
-  const aba: Aba = q === "convidar" || q === "dinheiro" || q === "ajustes" ? q : "jogos";
+  const aba: Aba = q === "pessoas" || q === "convidar" ? "pessoas" : q === "dinheiro" || q === "ajustes" ? q : "jogos";
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { permitido } = await exigirOrgPagina(id);
   if (!permitido) return <SemAcesso />;
@@ -39,7 +41,11 @@ export default async function Agenda({ params, searchParams }: { params: Promise
   const site = urlDoSite();
   const ativa = agendas.find((a) => a.ativa);
 
-  const pendentes = aba === "dinheiro" ? await pendentesDoGrupo(id) : [];
+  const [pendentes, pedidos, membros] = await Promise.all([
+    aba === "dinheiro" ? pendentesDoGrupo(id) : Promise.resolve([]),
+    pedidosPendentes(id),
+    aba === "pessoas" ? membrosDoGrupo(id) : Promise.resolve([]),
+  ]);
 
   return (
     <main>
@@ -52,7 +58,7 @@ export default async function Agenda({ params, searchParams }: { params: Promise
         ativa={aba}
         abas={[
           { id: "jogos", rotulo: "Jogos" },
-          { id: "convidar", rotulo: "Convidar" },
+          { id: "pessoas", rotulo: "Pessoas", contador: pedidos.length || undefined },
           { id: "dinheiro", rotulo: "Dinheiro" },
           { id: "ajustes", rotulo: "Ajustes" },
         ]}
@@ -92,8 +98,21 @@ export default async function Agenda({ params, searchParams }: { params: Promise
         </>
       )}
 
-      {aba === "convidar" && (
+      {aba === "jogos" && pedidos.length > 0 && (
+        <a href={`/org/grupos/${id}?aba=pessoas`} className="mb-4 flex min-h-12 items-center justify-between rounded-bloco bg-superficie px-4 py-3">
+          <span className="font-semibold">{pedidos.length} {pedidos.length === 1 ? "pedido" : "pedidos"} de entrada</span>
+          <span className="text-sm font-semibold text-pendente">Ver ›</span>
+        </a>
+      )}
+      {aba === "pessoas" && (
         <div className="space-y-6">
+          {pedidos.length > 0 && (
+            <section>
+              <h2 className="mb-1 text-lg font-bold">Pedidos de entrada</h2>
+              <p className="mb-3 text-sm text-texto-2">Grupo fechado: aprove quem pode participar.</p>
+              <PedidosEntrada grupoId={id} pedidos={pedidos} />
+            </section>
+          )}
           {proximo && (
             <section className="rounded-bloco bg-superficie p-4">
               <p className="font-semibold">Lista do próximo jogo</p>
@@ -107,10 +126,31 @@ export default async function Agenda({ params, searchParams }: { params: Promise
           )}
           <section className="rounded-bloco bg-superficie p-4">
             <p className="font-semibold">Convite para fixos</p>
-            <p className="mb-3 text-sm text-texto-2">Quem abrir este link entra sozinho no grupo como fixo e divide a quadra.</p>
+            <p className="mb-3 text-sm text-texto-2">{grupo.acesso === "fechado" ? "Quem abrir este link pede para entrar como fixo; você aprova. Fixos dividem a quadra." : "Quem abrir este link entra no grupo como fixo e divide a quadra."}</p>
             <BotaoCompartilhar titulo={`Convite: ${grupo.nome}`} texto={`Entre no grupo ${grupo.nome} pelo PlayRound:`} url={`${site}/convite/${grupo.token_convite}`} />
           </section>
-          <p className="text-sm text-texto-2">Avulsos não precisam de convite: quem abrir o link de um jogo e confirmar entra como avulso.</p>
+          <p className="text-sm text-texto-2">
+            {grupo.acesso === "fechado"
+              ? "Grupo fechado: quem abrir um desses links faz um pedido, e você aprova aqui."
+              : "Grupo aberto: quem abrir o link de um jogo e confirmar entra como avulso."}
+          </p>
+
+          <section>
+            <h2 className="mb-2 flex items-baseline justify-between text-lg font-bold">
+              <span>Membros</span>
+              <span className="text-sm font-semibold text-texto-2">{membros.length}</span>
+            </h2>
+            <ul className="divide-y divide-linha rounded-bloco bg-superficie">
+              {membros.map((m) => (
+                <li key={m.pessoaId} className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+                  <span className="truncate font-medium">{m.nome}</span>
+                  <span className="shrink-0 text-xs text-texto-2">
+                    {m.papel === "organizacao" ? (m.joga ? "Organização · joga" : "Organização") : m.papel === "fixo" ? "Fixo" : "Avulso"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       )}
 
@@ -148,6 +188,9 @@ export default async function Agenda({ params, searchParams }: { params: Promise
               ativa: a.ativa,
             }))}
           />
+          <h2 className="mb-1 mt-10 text-lg font-bold">Quem pode entrar</h2>
+          <p className="mb-3 text-sm text-texto-2">Vale para os próximos pedidos. Quem já é do grupo continua.</p>
+          <AcessoGrupo grupoId={id} acesso={grupo.acesso} />
           <h2 id="opcoes" className="mb-3 mt-10 scroll-mt-24 text-lg font-bold">Sair ou excluir</h2>
           <OpcoesGrupo grupoId={id} nome={grupo.nome} podeExcluir />
         </div>

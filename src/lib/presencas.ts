@@ -25,7 +25,7 @@ export type ListaPresenca = {
 // quem tem registro de presença (ex.: avulsos que confirmaram).
 export async function listaDoEncontro(encontro: { id: string; grupo_id: string }): Promise<ListaPresenca> {
   const [{ data: membros, error: e1 }, { data: presencas, error: e2 }] = await Promise.all([
-    db().from("membro").select("papel, joga, ativo, pessoa:pessoa_id(id,nome)").eq("grupo_id", encontro.grupo_id),
+    db().from("membro").select("papel, joga, ativo, situacao, pessoa:pessoa_id(id,nome)").eq("grupo_id", encontro.grupo_id),
     db().from("presenca").select("pessoa_id, tipo, resposta, respondido_em, chegou, pagamento, valor_centavos, pessoa:pessoa_id(id,nome)").eq("encontro_id", encontro.id),
   ]);
   if (e1) throw e1;
@@ -34,14 +34,21 @@ export async function listaDoEncontro(encontro: { id: string; grupo_id: string }
   const porPessoa = new Map<string, ItemPresenca>();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const m of (membros ?? []) as any[]) {
-    if (!m.ativo || !m.joga || m.papel === "avulso" || !m.pessoa) continue;
+    if (!m.ativo || m.situacao !== "aprovado" || !m.joga || m.papel === "avulso" || !m.pessoa) continue;
     porPessoa.set(m.pessoa.id, {
       pessoaId: m.pessoa.id, nome: m.pessoa.nome, tipo: m.papel,
       resposta: "sem_resposta", respondidoEm: null, chegou: false, pagamento: null, valorCentavos: 0,
     });
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // Só conta presença de quem é membro aprovado (pedido pendente não aparece).
+  const aprovados = new Set(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ((membros ?? []) as any[]).filter((m) => m.ativo && m.situacao === "aprovado" && m.pessoa).map((m) => m.pessoa.id as string),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const p of (presencas ?? []) as any[]) {
+    if (!aprovados.has(p.pessoa_id)) continue;
     const base = porPessoa.get(p.pessoa_id);
     porPessoa.set(p.pessoa_id, {
       pessoaId: p.pessoa_id,
@@ -63,7 +70,7 @@ export async function listaDoEncontro(encontro: { id: string; grupo_id: string }
     chegaram: todos.filter((i) => i.chegou).length,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     avulsosDoGrupo: ((membros ?? []) as any[])
-      .filter((m) => m.ativo && m.papel === "avulso" && m.pessoa && !porPessoa.has(m.pessoa.id))
+      .filter((m) => m.ativo && m.situacao === "aprovado" && m.papel === "avulso" && m.pessoa && !porPessoa.has(m.pessoa.id))
       .map((m) => ({ pessoaId: m.pessoa.id as string, nome: m.pessoa.nome as string }))
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true })),
   };
@@ -73,9 +80,17 @@ export async function listaDoEncontro(encontro: { id: string; grupo_id: string }
 export async function resumoDosEncontros(ids: string[]): Promise<Map<string, { vou: number; chegou: number }>> {
   const mapa = new Map<string, { vou: number; chegou: number }>();
   if (!ids.length) return mapa;
-  const { data, error } = await db().from("presenca").select("encontro_id, resposta, chegou").in("encontro_id", ids);
+  const { data, error } = await db().from("presenca").select("encontro_id, pessoa_id, resposta, chegou, encontro:encontro_id(grupo_id)").in("encontro_id", ids);
   if (error) throw error;
-  for (const p of data ?? []) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const grupos = [...new Set((data ?? []).map((p: any) => p.encontro?.grupo_id as string))];
+  const { data: pend } = grupos.length
+    ? await db().from("membro").select("grupo_id, pessoa_id").in("grupo_id", grupos).neq("situacao", "aprovado")
+    : { data: [] };
+  const fora = new Set((pend ?? []).map((m) => `${m.grupo_id}:${m.pessoa_id}`));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const p of (data ?? []) as any[]) {
+    if (fora.has(`${p.encontro?.grupo_id}:${p.pessoa_id}`)) continue;
     const r = mapa.get(p.encontro_id) ?? { vou: 0, chegou: 0 };
     if (p.resposta === "vou") r.vou++;
     if (p.chegou) r.chegou++;

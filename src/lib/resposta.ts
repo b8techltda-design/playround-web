@@ -42,9 +42,9 @@ export async function registrarPresenca(
   if (enc.status === "cancelado" || enc.status === "encerrado") throw new ErroPresenca(409, "Este jogo não aceita mais alterações.");
 
   const { data: membro, error: eM } = await db()
-    .from("membro").select("papel, ativo").eq("grupo_id", enc.grupo_id).eq("pessoa_id", pessoaId).maybeSingle();
+    .from("membro").select("papel, ativo, situacao").eq("grupo_id", enc.grupo_id).eq("pessoa_id", pessoaId).maybeSingle();
   if (eM) throw eM;
-  if (!membro || !membro.ativo) throw new ErroPresenca(404, "Esta pessoa não é do grupo.");
+  if (!membro || !membro.ativo || membro.situacao !== "aprovado") throw new ErroPresenca(404, "Esta pessoa não é do grupo.");
 
   const { data: atual, error: eP } = await db()
     .from("presenca").select("resposta, chegou, pagamento, valor_centavos").eq("encontro_id", enc.id).eq("pessoa_id", pessoaId).maybeSingle();
@@ -84,4 +84,14 @@ export async function registrarPresenca(
   );
   if (error) throw error;
   return { resposta, chegou, pagamento, valorCentavos: valor, tipo };
+}
+
+// Pedido de quem ainda aguarda aprovação: guarda o "vou" sem valor; só conta
+// nas listas depois que a organização aprovar a entrada.
+export async function guardarPedidoDeVaga(encontroId: string, pessoaId: string, resposta: "vou" | "nao_vou") {
+  const { error } = await db().from("presenca").upsert({
+    encontro_id: encontroId, pessoa_id: pessoaId, tipo: "avulso", resposta,
+    respondido_em: new Date().toISOString(), pagamento: "isento", valor_centavos: 0, chegou: false,
+  }, { onConflict: "encontro_id,pessoa_id" });
+  if (error) throw error;
 }

@@ -21,7 +21,7 @@ export default async function Convite({ params }: P) {
   return (
     <main>
       <Topo />
-      <Titulo sub={`Você foi convidado para o grupo ${g.nome}.`}>Entrar no grupo</Titulo>
+      <Titulo sub={`Você foi convidado para o grupo ${g.nome}.${g.acesso === "fechado" ? " A organização aprova sua entrada." : ""}`}>Entrar no grupo</Titulo>
       <FormAcesso endpoint={`/api/convite/${token}`} destino="/inicio" botao="Entrar no grupo" />
     </main>
   );

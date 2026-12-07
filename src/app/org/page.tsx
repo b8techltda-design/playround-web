@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { exigirOrgPagina } from "@/lib/paginaOrg";
-import { gruposDaPessoa } from "@/lib/grupos";
+import { contarPedidos, gruposDaPessoa } from "@/lib/grupos";
 import { Bloco, LinkBotao, Topo } from "@/components/ui";
 import { BotaoSair } from "@/components/BotaoSair";
 
 export default async function Org() {
   const { org } = await exigirOrgPagina();
   const grupos = await gruposDaPessoa(org.pessoa.id, "organizacao");
+  const pedidos = await contarPedidos(grupos.map((g) => g.grupo.id));
   return (
     <main>
       <Topo><BotaoSair /></Topo>
@@ -20,8 +21,11 @@ export default async function Org() {
               <div className="min-w-0">
                 <p className="truncate font-semibold">{grupo.nome}</p>
                 <p className="text-sm text-texto-2">
-                  {grupo.modalidade?.nome}{grupo.homologacao ? " · homologação" : ""}
+                  {grupo.modalidade?.nome} · {grupo.acesso === "fechado" ? "fechado" : "aberto"}{grupo.homologacao ? " · homologação" : ""}
                 </p>
+                {pedidos.get(grupo.id) ? (
+                  <p className="mt-1 text-sm font-semibold text-pendente">{pedidos.get(grupo.id)} {pedidos.get(grupo.id) === 1 ? "pedido" : "pedidos"} de entrada</p>
+                ) : null}
               </div>
               <span aria-hidden className="text-lg text-texto-2">›</span>
             </Link>
