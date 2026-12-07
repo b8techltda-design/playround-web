@@ -7,6 +7,7 @@ import { ROTULO_STATUS } from "@/lib/encontros";
 import { dataCurta, faixaHorario } from "@/lib/datas";
 import { Bloco, LinkBotao, Status, Topo } from "@/components/ui";
 import { BotaoSair } from "@/components/BotaoSair";
+import { OpcoesGrupo } from "@/components/OpcoesGrupo";
 
 export const metadata: Metadata = { title: "Próximo jogo" };
 export const dynamic = "force-dynamic";
@@ -46,6 +47,19 @@ export default async function Inicio() {
           </li>
         ))}
       </ul>
+      {jogos.some((j) => j.papel !== "organizacao") && (
+        <details className="mt-8">
+          <summary className="cursor-pointer py-2 text-sm font-medium text-texto-2">Sair de um grupo</summary>
+          <div className="mt-3 space-y-6">
+            {jogos.filter((j) => j.papel !== "organizacao").map(({ grupo }) => (
+              <div key={grupo.id}>
+                <p className="mb-2 text-sm font-semibold">{grupo.nome}</p>
+                <OpcoesGrupo grupoId={grupo.id} nome={grupo.nome} podeExcluir={false} destino="/inicio" />
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
       {organiza && <div className="mt-8"><LinkBotao href="/org" variante="secundario">Gestão do grupo</LinkBotao></div>}
     </main>
   );

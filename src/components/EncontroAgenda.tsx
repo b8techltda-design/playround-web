@@ -15,6 +15,10 @@ type Props = {
   status: string;
   statusRotulo: string;
   motivo: string | null;
+  /** No card da agenda: toque no card abre a tela do jogo. */
+  abrir?: boolean;
+  /** Ex.: "3 confirmados · 9 sem resposta" */
+  resumo?: string;
 };
 
 export function EncontroAgenda(p: Props) {
@@ -39,13 +43,28 @@ export function EncontroAgenda(p: Props) {
 
   return (
     <li className="rounded-bloco bg-superficie p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className={`font-semibold ${cancelado ? "text-texto-2 line-through" : ""}`}>{p.dataTexto}</p>
-          <p className="text-sm text-texto-2">{p.horario}{p.local ? ` · ${p.local}` : ""}</p>
-        </div>
-        <Status status={p.status} rotulo={p.statusRotulo} />
-      </div>
+      {(() => {
+        const cabecalho = (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className={`font-semibold ${cancelado ? "text-texto-2 line-through" : ""}`}>{p.dataTexto}</p>
+              <p className="text-sm text-texto-2">{p.horario}{p.local ? ` · ${p.local}` : ""}</p>
+              {p.resumo && <p className="mt-1 text-sm text-texto-2">{p.resumo}</p>}
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <Status status={p.status} rotulo={p.statusRotulo} />
+              {p.abrir && <span aria-hidden className="text-lg leading-none text-texto-2">›</span>}
+            </div>
+          </div>
+        );
+        return p.abrir ? (
+          <Link href={`/org/encontros/${p.id}`} className="-m-4 block p-4" aria-label={`Abrir jogo de ${p.dataTexto}`}>
+            {cabecalho}
+          </Link>
+        ) : (
+          cabecalho
+        );
+      })()}
       {cancelado && p.motivo && <p className="mt-2 text-sm"><span className="text-texto-2">Motivo: </span>{p.motivo}</p>}
 
       {modo === "ver" && (

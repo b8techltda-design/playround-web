@@ -18,6 +18,7 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
   const [diaSemana, setDiaSemana] = useState(3);
   const [horaInicio, setHoraInicio] = useState("20:00");
   const [horaFim, setHoraFim] = useState("22:00");
+  const [repetir, setRepetir] = useState(true);
   const [erro, setErro] = useState<string>();
   const [enviando, setEnviando] = useState(false);
 
@@ -33,7 +34,7 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
   async function criar() {
     if (horaFim <= horaInicio) return setErro("O fim precisa ser depois do início.");
     setEnviando(true);
-    const r = await enviar("/api/org/grupos", "POST", { nome, modalidadeId, joga, quadra, endereco, diaSemana, horaInicio, horaFim });
+    const r = await enviar("/api/org/grupos", "POST", { nome, modalidadeId, joga, quadra, endereco, diaSemana, horaInicio, horaFim, repetir });
     if (!r.ok) {
       setEnviando(false);
       return setErro(r.erro);
@@ -89,6 +90,22 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
           <div className="grid grid-cols-2 gap-3">
             <Campo rotulo="Início" type="time" value={horaInicio} required onChange={(e) => setHoraInicio(e.target.value)} />
             <Campo rotulo="Fim" type="time" value={horaFim} required onChange={(e) => setHoraFim(e.target.value)} />
+          </div>
+          <div>
+            <span className="mb-1.5 block text-sm font-medium text-texto-2">Agendar os próximos?</span>
+            <div className="grid grid-cols-2 gap-3">
+              {[{ v: true, t: `Toda ${DIAS[diaSemana].toLowerCase()}` }, { v: false, t: "Só o próximo" }].map((o) => (
+                <button
+                  key={String(o.v)}
+                  type="button"
+                  aria-pressed={repetir === o.v}
+                  onClick={() => setRepetir(o.v)}
+                  className={`min-h-12 rounded-campo px-2 text-sm font-semibold ${repetir === o.v ? "bg-texto text-fundo" : "bg-superficie text-texto"}`}
+                >
+                  {o.t}
+                </button>
+              ))}
+            </div>
           </div>
         </>
       )}

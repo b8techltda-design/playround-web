@@ -52,18 +52,104 @@ export async function garantirEncontros(grupoId: string) {
 }
 
 // Encontros de hoje em diante (inclui cancelados, que continuam aparecendo).
-export async function listarEncontros(grupoId: string, limite = SEMANAS_A_FRENTE): Promise<Encontro[]> {
+// Encontros de hoje até o fim da janela de 8 semanas (inclui cancelados e jogos avulsos).
+export async function listarEncontros(grupoId: string, limite = 60): Promise<Encontro[]> {
   const { data: hoje } = hojeBrasilia();
+  const fim = somarDias(hoje, SEMANAS_A_FRENTE * 7 - 1);
   const { data, error } = await db()
-    .from("encontro").select(CAMPOS).eq("grupo_id", grupoId).gte("data", hoje)
+    .from("encontro").select(CAMPOS).eq("grupo_id", grupoId).gte("data", hoje).lte("data", fim)
     .order("data").order("hora_inicio").limit(limite);
   if (error) throw error;
   return data as unknown as Encontro[];
 }
 
 export async function proximoEncontro(grupoId: string): Promise<Encontro | null> {
-  const lista = await listarEncontros(grupoId, 1);
-  return lista[0] ?? null;
+  const { data: hoje } = hojeBrasilia();
+  const { data, error } = await db()
+    .from("encontro").select(CAMPOS).eq("grupo_id", grupoId).gte("data", hoje)
+    .order("data").order("hora_inicio").limit(1);
+  if (error) throw error;
+  return (data?.[0] as unknown as Encontro) ?? null;
+}
+
+export type NovoJogo = {
+  data: string; // AAAA-MM-DD
+  horaInicio: string;
+  horaFim: string;
+  localId?: string | null;
+  quadraNova?: string | null;
+  repetir: boolean; // true = toda semana nesse dia e horário
+};
+
+// Cria um jogo no grupo: só uma vez, ou repetindo toda semana (gera as próximas 8 semanas).
+export async function criarJogo(grupoId: string, j: NovoJogo): Promise<{ encontroId: string | null }> {
+  let localId = j.localId ?? null;
+  if (localId) {
+    const { data: l, error } = await db().from("local").select("id").eq("id", localId).eq("grupo_id", grupoId).maybeSingle();
+    if (error) throw error;
+    if (!l) throw new Error("Quadra não pertence ao grupo");
+  } else if (j.quadraNova) {
+    const { data: l, error } = await db().from("local").insert({ grupo_id: grupoId, nome: j.quadraNova }).select("id").single();
+    if (error) throw error;
+    localId = l.id;
+  }
+  if (j.repetir) {
+    const { data: a, error } = await db().from("agenda").insert({
+      grupo_id: grupoId, local_id: localId, dia_semana: diaDaSemana(j.data),
+      hora_inicio: j.horaInicio, hora_fim: j.horaFim, vigencia_inicio: j.data,
+    }).select("id").single();
+    if (error) throw error;
+    await garantirEncontros(grupoId);
+    const { data: e } = await db().from("encontro").select("id").eq("agenda_id", a.id).eq("data", j.data).maybeSingle();
+    return { encontroId: e?.id ?? null };
+  }
+  const { data: e, error } = await db().from("encontro").insert({
+    grupo_id: grupoId, data: j.data, hora_inicio: j.horaInicio, hora_fim: j.horaFim, local_id: localId,
+  }).select("id").single();
+  if (error) throw error;
+  return { encontroId: e.id };
+}
+
+export type AgendaResumo = {
+  id: string; dia_semana: number; hora_inicio: string; hora_fim: string;
+  vigencia_fim: string | null; local: { nome: string } | null; ativa: boolean;
+};
+
+export async function listarAgendas(grupoId: string): Promise<AgendaResumo[]> {
+  const { data: hoje } = hojeBrasilia();
+  const { data, error } = await db()
+    .from("agenda").select("id,dia_semana,hora_inicio,hora_fim,vigencia_fim,local:local_id(nome)")
+    .eq("grupo_id", grupoId).order("dia_semana").order("hora_inicio");
+  if (error) throw error;
+  return (data ?? []).map((a) => ({
+    ...(a as unknown as AgendaResumo),
+    ativa: !a.vigencia_fim || a.vigencia_fim > hoje,
+  }));
+}
+
+// Para de agendar automaticamente: encerra a agenda hoje e remove os jogos futuros
+// dela que ainda não têm nenhuma resposta. Jogos com respostas são mantidos.
+export async function pararAgenda(agendaId: string): Promise<{ removidos: number; mantidos: number }> {
+  const { data: hoje } = hojeBrasilia();
+  const { error } = await db().from("agenda").update({ vigencia_fim: hoje }).eq("id", agendaId);
+  if (error) throw error;
+  const { data: futuros, error: e2 } = await db()
+    .from("encontro").select("id, status, presenca(count)").eq("agenda_id", agendaId).gt("data", hoje);
+  if (e2) throw e2;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const semRespostas = (futuros ?? []).filter((f: any) => f.status === "agendado" && !(f.presenca?.[0]?.count > 0)).map((f) => f.id);
+  if (semRespostas.length) {
+    const { error: e3 } = await db().from("encontro").delete().in("id", semRespostas);
+    if (e3) throw e3;
+  }
+  return { removidos: semRespostas.length, mantidos: (futuros?.length ?? 0) - semRespostas.length };
+}
+
+// Volta a repetir uma agenda encerrada.
+export async function retomarAgenda(agendaId: string, grupoId: string) {
+  const { error } = await db().from("agenda").update({ vigencia_fim: null }).eq("id", agendaId);
+  if (error) throw error;
+  await garantirEncontros(grupoId);
 }
 
 export async function encontroPorToken(token: string) {

@@ -1,0 +1,84 @@
+import "server-only";
+import { db } from "./supabase/admin";
+
+export type ItemPresenca = {
+  pessoaId: string;
+  nome: string;
+  tipo: "fixo" | "avulso" | "organizacao";
+  resposta: "vou" | "nao_vou" | "sem_resposta";
+  respondidoEm: string | null;
+  chegou: boolean;
+  pagamento: "isento" | "pendente" | "pago" | null;
+};
+
+export type ListaPresenca = {
+  confirmados: ItemPresenca[];
+  naoVao: ItemPresenca[];
+  semResposta: ItemPresenca[];
+  chegaram: number;
+};
+
+// Lista de presença do encontro: membros que jogam (fixos e organização) mais
+// quem tem registro de presença (ex.: avulsos que confirmaram).
+export async function listaDoEncontro(encontro: { id: string; grupo_id: string }): Promise<ListaPresenca> {
+  const [{ data: membros, error: e1 }, { data: presencas, error: e2 }] = await Promise.all([
+    db().from("membro").select("papel, joga, ativo, pessoa:pessoa_id(id,nome)").eq("grupo_id", encontro.grupo_id),
+    db().from("presenca").select("pessoa_id, tipo, resposta, respondido_em, chegou, pagamento, pessoa:pessoa_id(id,nome)").eq("encontro_id", encontro.id),
+  ]);
+  if (e1) throw e1;
+  if (e2) throw e2;
+
+  const porPessoa = new Map<string, ItemPresenca>();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const m of (membros ?? []) as any[]) {
+    if (!m.ativo || !m.joga || m.papel === "avulso" || !m.pessoa) continue;
+    porPessoa.set(m.pessoa.id, {
+      pessoaId: m.pessoa.id, nome: m.pessoa.nome, tipo: m.papel,
+      resposta: "sem_resposta", respondidoEm: null, chegou: false, pagamento: null,
+    });
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const p of (presencas ?? []) as any[]) {
+    const base = porPessoa.get(p.pessoa_id);
+    porPessoa.set(p.pessoa_id, {
+      pessoaId: p.pessoa_id,
+      nome: p.pessoa?.nome ?? base?.nome ?? "",
+      tipo: base?.tipo === "organizacao" ? "organizacao" : p.tipo,
+      resposta: p.resposta, respondidoEm: p.respondido_em, chegou: p.chegou, pagamento: p.pagamento,
+    });
+  }
+
+  const todos = [...porPessoa.values()];
+  const porNome = (a: ItemPresenca, b: ItemPresenca) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true });
+  // Confirmados na ordem de resposta (quem confirmou primeiro aparece primeiro).
+  const confirmados = todos.filter((i) => i.resposta === "vou")
+    .sort((a, b) => (a.respondidoEm ?? "").localeCompare(b.respondidoEm ?? "") || porNome(a, b));
+  return {
+    confirmados,
+    naoVao: todos.filter((i) => i.resposta === "nao_vou").sort(porNome),
+    semResposta: todos.filter((i) => i.resposta === "sem_resposta").sort(porNome),
+    chegaram: todos.filter((i) => i.chegou).length,
+  };
+}
+
+// Contagem rápida para os cards da agenda.
+export async function resumoDosEncontros(ids: string[]): Promise<Map<string, { vou: number; chegou: number }>> {
+  const mapa = new Map<string, { vou: number; chegou: number }>();
+  if (!ids.length) return mapa;
+  const { data, error } = await db().from("presenca").select("encontro_id, resposta, chegou").in("encontro_id", ids);
+  if (error) throw error;
+  for (const p of data ?? []) {
+    const r = mapa.get(p.encontro_id) ?? { vou: 0, chegou: 0 };
+    if (p.resposta === "vou") r.vou++;
+    if (p.chegou) r.chegou++;
+    mapa.set(p.encontro_id, r);
+  }
+  return mapa;
+}
+
+export function textoResumo(r?: { vou: number; chegou: number }): string {
+  if (!r || (!r.vou && !r.chegou)) return "Sem confirmações ainda";
+  const partes = [`${r.vou} ${r.vou === 1 ? "confirmado" : "confirmados"}`];
+  if (r.chegou) partes.push(`${r.chegou} ${r.chegou === 1 ? "chegou" : "chegaram"}`);
+  return partes.join(" · ");
+}

@@ -30,7 +30,7 @@ export const POST = rota(async (req: Request) => {
   if (!Number.isInteger(diaSemana) || diaSemana < 0 || diaSemana > 6) return erro(400, "Escolha o dia da semana.");
   if (!HORA.test(horaInicio) || !HORA.test(horaFim) || horaFim <= horaInicio) return erro(400, "Confira o horário de início e fim.");
   const id = await criarGrupo(org.pessoa.id, {
-    nome, modalidadeId, joga: c.joga, quadra, endereco: texto(c.endereco, 160), diaSemana, horaInicio, horaFim,
+    nome, modalidadeId, joga: c.joga, quadra, repetir: c.repetir !== false, endereco: texto(c.endereco, 160), diaSemana, horaInicio, horaFim,
   });
   return NextResponse.json({ id });
 });

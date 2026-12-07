@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./supabase/admin";
 import { garantirEncontros } from "./encontros";
+import { diaDaSemana, hojeBrasilia, somarDias } from "./datas";
 
 export type Grupo = { id: string; nome: string; homologacao: boolean; token_convite: string; modalidade: { nome: string } | null };
 
@@ -51,6 +52,7 @@ export type NovoGrupo = {
   diaSemana: number;
   horaInicio: string;
   horaFim: string;
+  repetir?: boolean; // padrão: true (toda semana)
 };
 
 export async function criarGrupo(organizadorId: string, g: NovoGrupo) {
@@ -65,12 +67,23 @@ export async function criarGrupo(organizadorId: string, g: NovoGrupo) {
     const { data: local, error: eL } = await db()
       .from("local").insert({ grupo_id: grupo.id, nome: g.quadra, endereco: g.endereco || null }).select("id").single();
     if (eL) throw eL;
-    const { error: eA } = await db().from("agenda").insert({
-      grupo_id: grupo.id, local_id: local.id, dia_semana: g.diaSemana,
-      hora_inicio: g.horaInicio, hora_fim: g.horaFim,
-    });
-    if (eA) throw eA;
-    await garantirEncontros(grupo.id);
+    if (g.repetir === false) {
+      // Só um jogo: no próximo dia escolhido (hoje, se ainda não passou do horário).
+      const { data: hoje, hora } = hojeBrasilia();
+      let d = somarDias(hoje, (g.diaSemana - diaDaSemana(hoje) + 7) % 7);
+      if (d === hoje && hora >= g.horaFim) d = somarDias(d, 7);
+      const { error: eE } = await db().from("encontro").insert({
+        grupo_id: grupo.id, data: d, hora_inicio: g.horaInicio, hora_fim: g.horaFim, local_id: local.id,
+      });
+      if (eE) throw eE;
+    } else {
+      const { error: eA } = await db().from("agenda").insert({
+        grupo_id: grupo.id, local_id: local.id, dia_semana: g.diaSemana,
+        hora_inicio: g.horaInicio, hora_fim: g.horaFim,
+      });
+      if (eA) throw eA;
+      await garantirEncontros(grupo.id);
+    }
   } catch (e) {
     await db().from("grupo").delete().eq("id", grupo.id);
     throw e;

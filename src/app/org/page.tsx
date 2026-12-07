@@ -15,12 +15,18 @@ export default async function Org() {
       {grupos.length === 0 && <Bloco><p className="text-texto-2">Você ainda não organiza nenhum grupo.</p></Bloco>}
       <ul className="space-y-3">
         {grupos.map(({ grupo }) => (
-          <li key={grupo.id}>
-            <Link href={`/org/grupos/${grupo.id}`} className="block rounded-bloco bg-superficie p-4">
-              <p className="font-semibold">{grupo.nome}</p>
-              <p className="text-sm text-texto-2">
-                {grupo.modalidade?.nome}{grupo.homologacao ? " · homologação" : ""}
-              </p>
+          <li key={grupo.id} className="flex items-stretch rounded-bloco bg-superficie">
+            <Link href={`/org/grupos/${grupo.id}`} className="flex min-w-0 flex-1 items-center justify-between gap-3 p-4">
+              <div className="min-w-0">
+                <p className="truncate font-semibold">{grupo.nome}</p>
+                <p className="text-sm text-texto-2">
+                  {grupo.modalidade?.nome}{grupo.homologacao ? " · homologação" : ""}
+                </p>
+              </div>
+              <span aria-hidden className="text-lg text-texto-2">›</span>
+            </Link>
+            <Link href={`/org/grupos/${grupo.id}#opcoes`} className="flex items-center border-l border-linha px-4 text-sm font-medium text-texto-2">
+              Opções
             </Link>
           </li>
         ))}
