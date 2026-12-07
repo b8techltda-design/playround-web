@@ -9,12 +9,14 @@ import { EncontroAgenda } from "@/components/EncontroAgenda";
 import { BotaoCompartilhar } from "@/components/BotaoCompartilhar";
 import { Abas } from "@/components/Abas";
 import { JogadoresJogo } from "@/components/JogadoresJogo";
+import { TimesJogo } from "@/components/TimesJogo";
+import { estadoDoJogo } from "@/lib/jogo";
 import { vagasDoEncontro } from "@/lib/vagas";
 import { regrasEfetivas } from "@/lib/regras";
 import { SemAcesso } from "@/components/SemAcesso";
 import { Topo } from "@/components/ui";
 
-type Aba = "lista" | "quadra" | "pagamentos";
+type Aba = "lista" | "quadra" | "times" | "pagamentos";
 
 // Tela do jogo, dividida por momento de decisão:
 // Lista (antes do jogo) · Quadra (conferir chegada) · Pagamentos (avulsos).
@@ -31,9 +33,10 @@ export default async function Jogo({ params, searchParams }: { params: Promise<{
 
   // Aba padrão conforme o dia: antes do jogo = Lista; no dia = Quadra; depois = Pagamentos.
   const hoje = hojeBrasilia().data;
-  const padrao: Aba = enc.data > hoje ? "lista" : enc.data === hoje ? "quadra" : "pagamentos";
+  const padrao: Aba = enc.status === "em_quadra" ? "times" : enc.data > hoje ? "lista" : enc.data === hoje ? "quadra" : "pagamentos";
   const q = (await searchParams).aba;
-  const aba: Aba = q === "lista" || q === "quadra" || q === "pagamentos" ? q : padrao;
+  const aba: Aba = q === "lista" || q === "quadra" || q === "times" || q === "pagamentos" ? q : padrao;
+  const jogo = aba === "times" ? await estadoDoJogo(enc) : null;
   const itens = [...lista.confirmados, ...lista.semResposta, ...lista.naoVao];
   const pendentes = lista.confirmados.filter((i) => i.tipo === "avulso" && i.pagamento === "pendente").length;
 
@@ -75,6 +78,7 @@ export default async function Jogo({ params, searchParams }: { params: Promise<{
             abas={[
               { id: "lista", rotulo: "Lista", contador: lista.semResposta.length || undefined },
               { id: "quadra", rotulo: "Quadra" },
+              { id: "times", rotulo: "Times" },
               { id: "pagamentos", rotulo: "Pagamentos", contador: pendentes || undefined },
             ]}
           />
@@ -87,14 +91,26 @@ export default async function Jogo({ params, searchParams }: { params: Promise<{
             </section>
           )}
 
-          <PresencaJogo
+          {aba === "times" && jogo && (
+            <TimesJogo
+              key={JSON.stringify([jogo.times.map((t) => [t.id, t.jogadores.length]), jogo.partidas.map((p) => [p.id, p.status])])}
+              encontroId={enc.id}
+              status={enc.status}
+              presentes={lista.confirmados.filter((i) => i.chegou).length}
+              porTime={Number(regras.jogadores_por_time?.valor) || 2}
+              times={jogo.times}
+              partidas={jogo.partidas}
+            />
+          )}
+
+          {aba !== "times" && <PresencaJogo
             key={aba + JSON.stringify(itens.map((i) => [i.pessoaId, i.resposta, i.chegou, i.pagamento]))}
             encontroId={enc.id}
             itens={itens}
             editavel={enc.status !== "encerrado"}
             avulsosDoGrupo={lista.avulsosDoGrupo}
             aba={aba}
-          />
+          />}
         </>
       )}
     </main>

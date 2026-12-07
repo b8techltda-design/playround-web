@@ -246,6 +246,11 @@ export function PresencaJogo({ encontroId, itens: inicial, editavel, avulsosDoGr
           )}
         </Secao>
 
+        {editavel && chegaram >= 2 && (
+          <a href="?aba=times" className="mt-4 flex min-h-12 items-center justify-between rounded-bloco bg-superficie px-4 py-3 font-semibold">
+            <span>Todos chegaram? Sortear os times</span><span aria-hidden>›</span>
+          </a>
+        )}
         {editavel && (
           <Secao titulo="Apareceu sem confirmar?" total={apareceram.length + avulsosDoGrupo.length}>
             <details className="rounded-bloco bg-superficie">

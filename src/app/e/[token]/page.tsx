@@ -11,6 +11,7 @@ import { db } from "@/lib/supabase/admin";
 import { vagasDoEncontro } from "@/lib/vagas";
 import { FormAcesso } from "@/components/FormAcesso";
 import { RespostaJogador } from "@/components/RespostaJogador";
+import { PlacarAoVivo } from "@/components/PlacarAoVivo";
 import { Bloco, LinkBotao, Status, Topo } from "@/components/ui";
 
 type P = { params: Promise<{ token: string }> };
@@ -82,7 +83,7 @@ export default async function EncontroPublico({ params }: P) {
       <Topo />
       {cabecalho}
 
-      {!cancelado && (
+      {!cancelado && e.status !== "em_quadra" && e.status !== "encerrado" && (
         <section className="mt-6">
           <h2 className="mb-1 text-lg font-bold">{pessoa.nome.split(" ")[0]}, você vai?</h2>
           {pendente && (
@@ -113,6 +114,8 @@ export default async function EncontroPublico({ params }: P) {
           )}
         </section>
       )}
+
+      {ehMembro && (e.status === "em_quadra" || e.status === "encerrado") && <PlacarAoVivo token={token} />}
 
       {!cancelado && ehMembro && (
         <section className="mt-8">
