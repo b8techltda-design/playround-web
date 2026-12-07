@@ -3,6 +3,8 @@ import { exigirOrgPagina } from "@/lib/paginaOrg";
 import { grupoPorId, membrosDoGrupo, pedidosPendentes } from "@/lib/grupos";
 import { PedidosEntrada } from "@/components/PedidosEntrada";
 import { AcessoGrupo } from "@/components/AcessoGrupo";
+import { JogadoresGrupo } from "@/components/JogadoresGrupo";
+import { vagasFixasDoGrupo } from "@/lib/vagas";
 import { garantirEncontros, listarAgendas, listarEncontros, ROTULO_STATUS } from "@/lib/encontros";
 import { dataCurta, faixaHorario, hojeBrasilia, nomeDia } from "@/lib/datas";
 import { urlDoSite } from "@/lib/site";
@@ -41,6 +43,13 @@ export default async function Agenda({ params, searchParams }: { params: Promise
   const site = urlDoSite();
   const ativa = agendas.find((a) => a.ativa);
 
+  const { data: cfg } = await db().from("grupo").select("regras_personalizadas, modalidade:modalidade_id(nome, regras_oficiais)").eq("id", id).single();
+  const rp = (cfg?.regras_personalizadas ?? {}) as Record<string, unknown>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ro = ((cfg?.modalidade as any)?.regras_oficiais ?? {}) as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" && v > 0 ? v : null);
+  const porJogo = n(rp.jogadores_por_jogo);
+  const fixas = await vagasFixasDoGrupo(id, rp);
   const [pendentes, pedidos, membros] = await Promise.all([
     aba === "dinheiro" ? pendentesDoGrupo(id) : Promise.resolve([]),
     pedidosPendentes(id),
@@ -66,6 +75,13 @@ export default async function Agenda({ params, searchParams }: { params: Promise
 
       {aba === "jogos" && (
         <>
+          <a href={`/org/grupos/${id}?aba=ajustes#jogadores`} className="mb-3 flex min-h-12 items-center justify-between rounded-bloco bg-superficie px-4 py-3">
+            <span>
+              <span className="font-semibold">{porJogo ? `${porJogo} jogadores por jogo` : "Jogadores por jogo: sem limite"}</span>
+              <span className="block text-xs text-texto-2">{porJogo ? "Define as vagas de cada jogo" : "Defina para saber quantas vagas sobram"}</span>
+            </span>
+            <span className="text-sm font-semibold text-texto-2">Alterar ›</span>
+          </a>
           <NovoJogo
             grupoId={id}
             locais={locais ?? []}
@@ -169,7 +185,7 @@ export default async function Agenda({ params, searchParams }: { params: Promise
             <p className="text-sm text-texto-2">{pendentes.length ? `${pendentes.length} pagamento(s) pendente(s). Detalhes no financeiro.` : "Ninguém devendo."}</p>
           </Bloco>
           <Bloco>
-            <p className="font-semibold">Valores do grupo</p>
+            <p className="font-semibold">Valores, CEP e vagas</p>
             <p className="mb-3 text-sm text-texto-2">Valor do avulso por jogo e valor mensal de cada quadra.</p>
             <LinkBotao href={`/org/grupos/${id}/configuracoes`} variante="secundario" className="bg-fundo">Editar valores</LinkBotao>
           </Bloco>
@@ -178,7 +194,21 @@ export default async function Agenda({ params, searchParams }: { params: Promise
 
       {aba === "ajustes" && (
         <div>
-          <h2 className="mb-1 text-lg font-bold">Repetição semanal</h2>
+          <h2 id="jogadores" className="mb-1 scroll-mt-24 text-lg font-bold">Jogadores</h2>
+          <p className="mb-3 text-sm text-texto-2">Quantos jogadores participam de cada jogo.</p>
+          <JogadoresGrupo
+            grupoId={id}
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            esporte={(cfg?.modalidade as any)?.nome ?? "Esporte"}
+            padraoPorTime={n(ro.jogadores_por_time)}
+            timesEmQuadra={n(ro.times_em_quadra)}
+            porTime={n(rp.jogadores_por_time)}
+            porJogo={porJogo}
+            limiteFixos={fixas.limite}
+            fixosAtuais={fixas.ocupadas}
+          />
+
+          <h2 className="mb-1 mt-10 text-lg font-bold">Repetição semanal</h2>
           <p className="mb-3 text-sm text-texto-2">Jogos que entram sozinhos na agenda toda semana.</p>
           <Repeticoes
             itens={agendas.map((a) => ({

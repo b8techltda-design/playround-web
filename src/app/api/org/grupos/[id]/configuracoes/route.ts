@@ -18,7 +18,7 @@ export const PATCH = rota(async (req: Request, ctx: { params: Promise<{ id: stri
     if (error) throw error;
   }
 
-  if (c.valorAvulso !== undefined || c.vagasAvulsas !== undefined || c.limiteFixos !== undefined || c.jogadoresPorJogo !== undefined) {
+  if (c.valorAvulso !== undefined || c.vagasAvulsas !== undefined || c.limiteFixos !== undefined || c.jogadoresPorJogo !== undefined || c.jogadoresPorTime !== undefined) {
     const { data: g, error } = await db().from("grupo").select("regras_personalizadas").eq("id", id).single();
     if (error) throw error;
     const regras: Record<string, unknown> = { ...(g.regras_personalizadas ?? {}) };
@@ -33,6 +33,14 @@ export const PATCH = rota(async (req: Request, ctx: { params: Promise<{ id: stri
         const n = Number(c.vagasAvulsas);
         if (!Number.isInteger(n) || n < 0 || n > 100) return erro(400, "Vagas para avulsos: use um número de 0 a 100, ou deixe em branco para sem limite.");
         regras.vagas_avulsas = n;
+      }
+    }
+    if (c.jogadoresPorTime !== undefined) {
+      if (c.jogadoresPorTime === "" || c.jogadoresPorTime === null) delete regras.jogadores_por_time;
+      else {
+        const n = Number(c.jogadoresPorTime);
+        if (!Number.isInteger(n) || n < 1 || n > 30) return erro(400, "Jogadores por time: use um número de 1 a 30, ou deixe em branco para o padrão do esporte.");
+        regras.jogadores_por_time = n;
       }
     }
     if (c.jogadoresPorJogo !== undefined) {
