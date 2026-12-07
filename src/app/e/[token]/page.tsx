@@ -8,6 +8,7 @@ import { listaDoEncontro } from "@/lib/presencas";
 import { prazoAberto } from "@/lib/resposta";
 import { reais } from "@/lib/dinheiro";
 import { db } from "@/lib/supabase/admin";
+import { vagasDoEncontro } from "@/lib/vagas";
 import { FormAcesso } from "@/components/FormAcesso";
 import { RespostaJogador } from "@/components/RespostaJogador";
 import { Bloco, LinkBotao, Status, Topo } from "@/components/ui";
@@ -72,6 +73,9 @@ export default async function EncontroPublico({ params }: P) {
   const pendente = membro?.situacao === "pendente";
   const { data: grupoInfo } = await db().from("grupo").select("acesso").eq("id", e.grupo.id).single();
   const fechado = grupoInfo?.acesso === "fechado";
+  const avulsoAqui = !ehMembro || membro?.papel === "avulso";
+  const vagas = avulsoAqui && !cancelado ? await vagasDoEncontro({ id: e.id, grupo_id: e.grupo.id }) : null;
+  const esgotado = vagas?.restantes === 0 && resposta !== "vou";
 
   return (
     <main>
@@ -91,8 +95,13 @@ export default async function EncontroPublico({ params }: P) {
                 : "Você ainda não é do grupo. Ao confirmar, entra como avulso."}
             </p>
           )}
+          {vagas?.limite !== null && vagas && (
+            <p className={`mb-3 text-sm font-medium ${esgotado ? "text-erro" : "text-texto-2"}`}>
+              {esgotado ? "As vagas para avulsos deste jogo acabaram." : `${vagas.restantes} ${vagas.restantes === 1 ? "vaga" : "vagas"} para avulso.`}
+            </p>
+          )}
           <div className={ehMembro ? "mt-3" : ""}>
-            <RespostaJogador token={token} resposta={resposta} prazoAberto={aberto} />
+            <RespostaJogador token={token} resposta={resposta} prazoAberto={aberto} bloqueio={esgotado && aberto ? "Procure outro jogo na busca do PlayRound." : undefined} />
           </div>
           {aberto && <p className="mt-2 text-xs text-texto-2">Dá para mudar a resposta até o início do jogo.</p>}
           {minha?.tipo === "avulso" && resposta === "vou" && minha.valor_centavos > 0 && (

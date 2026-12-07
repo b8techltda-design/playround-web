@@ -15,6 +15,8 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
   const [joga, setJoga] = useState<boolean | null>(null);
   const [quadra, setQuadra] = useState("");
   const [endereco, setEndereco] = useState("");
+  const [cep, setCep] = useState("");
+  const [localCep, setLocalCep] = useState<string>();
   const [diaSemana, setDiaSemana] = useState(3);
   const [horaInicio, setHoraInicio] = useState("20:00");
   const [horaFim, setHoraFim] = useState("22:00");
@@ -36,7 +38,7 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
   async function criar() {
     if (horaFim <= horaInicio) return setErro("O fim precisa ser depois do início.");
     setEnviando(true);
-    const r = await enviar("/api/org/grupos", "POST", { nome, modalidadeId, joga, quadra, endereco, diaSemana, horaInicio, horaFim, repetir, acesso });
+    const r = await enviar("/api/org/grupos", "POST", { nome, modalidadeId, joga, quadra, endereco, cep, diaSemana, horaInicio, horaFim, repetir, acesso });
     if (!r.ok) {
       setEnviando(false);
       return setErro(r.erro);
@@ -102,6 +104,20 @@ export function CriarGrupo({ modalidades }: { modalidades: { id: string; nome: s
         <>
           <h1 className="text-2xl font-bold tracking-tight">Quadra e horário</h1>
           <Campo rotulo="Quadra" placeholder="Nome da quadra" value={quadra} maxLength={80} required onChange={(e) => setQuadra(e.target.value)} />
+          <Campo
+            rotulo="CEP da quadra"
+            inputMode="numeric"
+            placeholder="00000-000"
+            value={cep}
+            onChange={async (e) => {
+              const d = e.target.value.replace(/\D/g, "").slice(0, 8);
+              setCep(d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d);
+              if (d.length !== 8) return setLocalCep(undefined);
+              const r = await fetch(`/api/cep/${d}`).then((x) => x.json()).catch(() => null);
+              setLocalCep(r?.cidade ? `${r.bairro ? `${r.bairro}, ` : ""}${r.cidade}/${r.uf}` : "CEP não encontrado");
+            }}
+          />
+          {localCep && <p className="-mt-2 text-sm text-texto-2">{localCep}</p>}
           <Campo rotulo="Endereço (opcional)" value={endereco} maxLength={160} onChange={(e) => setEndereco(e.target.value)} />
           <Selecao rotulo="Dia da semana" value={diaSemana} onChange={(e) => setDiaSemana(Number(e.target.value))}>
             {DIAS.map((d, i) => (

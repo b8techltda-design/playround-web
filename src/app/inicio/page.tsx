@@ -11,6 +11,7 @@ import { BotaoSair } from "@/components/BotaoSair";
 import { RespostaJogador } from "@/components/RespostaJogador";
 import Link from "next/link";
 import { OpcoesGrupo } from "@/components/OpcoesGrupo";
+import { PertoDeVoce } from "@/components/PertoDeVoce";
 
 export const metadata: Metadata = { title: "Próximo jogo" };
 export const dynamic = "force-dynamic";
@@ -79,7 +80,8 @@ export default async function Inicio() {
           </div>
         </details>
       )}
-      {organiza && <div className="mt-8"><LinkBotao href="/org" variante="secundario">Gestão do grupo</LinkBotao></div>}
+      {organiza && <div className="mt-3"><LinkBotao href="/org" variante="secundario">Gestão do grupo</LinkBotao></div>}
+      <PertoDeVoce />
     </main>
   );
 }

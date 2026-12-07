@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { exigirOrgPagina } from "@/lib/paginaOrg";
 import { grupoPorId } from "@/lib/grupos";
 import { db } from "@/lib/supabase/admin";
+import { vagasFixasDoGrupo } from "@/lib/vagas";
 import { ConfiguracoesGrupo } from "@/components/ConfiguracoesGrupo";
 import { SemAcesso } from "@/components/SemAcesso";
 import { Topo } from "@/components/ui";
@@ -15,17 +16,25 @@ export default async function Configuracoes({ params }: { params: Promise<{ id: 
   if (!grupo) notFound();
   const [{ data: g }, { data: locais }] = await Promise.all([
     db().from("grupo").select("regras_personalizadas").eq("id", id).single(),
-    db().from("local").select("id,nome,valor_mensal_centavos").eq("grupo_id", id).order("nome"),
+    db().from("local").select("id,nome,valor_mensal_centavos,cep,bairro,cidade,uf").eq("grupo_id", id).order("nome"),
   ]);
+  const fixas = await vagasFixasDoGrupo(id, g?.regras_personalizadas ?? null);
   return (
     <main>
       <Topo voltar={`/org/grupos/${id}`} />
       <p className="text-sm font-medium text-texto-2">{grupo.nome}</p>
-      <h1 className="mb-6 mt-1 text-2xl font-bold tracking-tight">Valores do grupo</h1>
+      <h1 className="mb-6 mt-1 text-2xl font-bold tracking-tight">Valores e vagas</h1>
       <ConfiguracoesGrupo
         grupoId={id}
         valorAvulsoCentavos={Number(g?.regras_personalizadas?.valor_avulso_centavos ?? 0)}
-        quadras={(locais ?? []).map((l) => ({ id: l.id, nome: l.nome, valorMensalCentavos: l.valor_mensal_centavos }))}
+        vagasAvulsas={typeof g?.regras_personalizadas?.vagas_avulsas === "number" ? g.regras_personalizadas.vagas_avulsas : null}
+        limiteFixos={fixas.limite}
+        fixosAtuais={fixas.ocupadas}
+        acesso={grupo.acesso}
+        quadras={(locais ?? []).map((l) => ({
+          id: l.id, nome: l.nome, valorMensalCentavos: l.valor_mensal_centavos, cep: l.cep,
+          local: l.cidade ? `${l.bairro ? `${l.bairro}, ` : ""}${l.cidade}/${l.uf}` : null,
+        }))}
       />
     </main>
   );

@@ -6,7 +6,7 @@ import { vibrar } from "@/lib/dispositivo";
 import { Erro } from "./ui";
 
 // Botões "Vou" / "Não vou" do jogador.
-export function RespostaJogador({ token, resposta: inicial, prazoAberto }: { token: string; resposta: "vou" | "nao_vou" | "sem_resposta"; prazoAberto: boolean }) {
+export function RespostaJogador({ token, resposta: inicial, prazoAberto, bloqueio }: { token: string; resposta: "vou" | "nao_vou" | "sem_resposta"; prazoAberto: boolean; bloqueio?: string }) {
   const router = useRouter();
   const [resposta, setResposta] = useState(inicial);
   const [erro, setErro] = useState<string>();
@@ -30,6 +30,7 @@ export function RespostaJogador({ token, resposta: inicial, prazoAberto }: { tok
     router.refresh();
   }
 
+  if (bloqueio) return <p className="text-sm text-texto-2">{bloqueio}</p>;
   if (!prazoAberto) {
     return (
       <p className="text-sm text-texto-2">

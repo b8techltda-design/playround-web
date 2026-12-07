@@ -35,6 +35,14 @@ const CATALOGO: Record<string, { rotulo: string; texto: (v: Valor) => string }> 
     rotulo: "Valor do avulso",
     texto: (v) => `R$ ${(Number(v) / 100).toFixed(2).replace(".", ",")}`,
   },
+  limite_fixos: {
+    rotulo: "Limite de fixos",
+    texto: (v) => `até ${v} pessoas dividindo a quadra`,
+  },
+  vagas_avulsas: {
+    rotulo: "Vagas para avulsos",
+    texto: (v) => (Number(v) === 1 ? "1 vaga por jogo" : `${v} vagas por jogo`),
+  },
   confirmacao_ate: {
     rotulo: "Confirmação de presença",
     texto: (v) => (v === "inicio_do_encontro" ? "até o início do encontro" : String(v)),

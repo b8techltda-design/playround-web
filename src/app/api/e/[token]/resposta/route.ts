@@ -5,6 +5,7 @@ import { entrarNoGrupo } from "@/lib/grupos";
 import { pessoaDaSessao } from "@/lib/sessao";
 import { ErroPresenca, guardarPedidoDeVaga, prazoAberto, registrarPresenca } from "@/lib/resposta";
 import { db } from "@/lib/supabase/admin";
+import { vagasDoEncontro } from "@/lib/vagas";
 
 // O jogador responde "vou" ou "não vou" pelo link do jogo, até o prazo da regra do grupo.
 // Quem ainda não é do grupo entra como avulso.
@@ -19,9 +20,19 @@ export const POST = rota(async (req: Request, ctx: { params: Promise<{ token: st
   if (!(await prazoAberto(enc))) {
     return erro(409, enc.status === "cancelado" ? "Este jogo foi cancelado." : "O prazo para responder terminou. Fale com a organização.");
   }
-  const { data: membro, error } = await db().from("membro").select("ativo, situacao").eq("grupo_id", enc.grupo.id).eq("pessoa_id", pessoaId).maybeSingle();
+  const { data: membro, error } = await db().from("membro").select("papel, ativo, situacao").eq("grupo_id", enc.grupo.id).eq("pessoa_id", pessoaId).maybeSingle();
   if (error) throw error;
   const aprovado = !!membro?.ativo && membro.situacao === "aprovado";
+
+  // Vagas para avulsos: quem entra como avulso só confirma se ainda houver vaga.
+  const seraAvulso = !aprovado || membro?.papel === "avulso";
+  if (r === "vou" && seraAvulso) {
+    const { data: atual } = await db().from("presenca").select("resposta").eq("encontro_id", enc.id).eq("pessoa_id", pessoaId).maybeSingle();
+    if (atual?.resposta !== "vou") {
+      const vagas = await vagasDoEncontro({ id: enc.id, grupo_id: enc.grupo.id });
+      if (vagas.restantes === 0) return erro(409, "As vagas para avulsos deste jogo acabaram.");
+    }
+  }
   if (!aprovado) {
     // Quem não é do grupo e não vai: nada a registrar.
     if (r === "nao_vou" && membro?.situacao !== "pendente") return NextResponse.json({ ok: true, resposta: r });

@@ -3,6 +3,7 @@ import { exigirOrgPagina } from "@/lib/paginaOrg";
 import { contarPedidos, gruposDaPessoa } from "@/lib/grupos";
 import { Bloco, LinkBotao, Topo } from "@/components/ui";
 import { BotaoSair } from "@/components/BotaoSair";
+import { PertoDeVoce } from "@/components/PertoDeVoce";
 
 export default async function Org() {
   const { org } = await exigirOrgPagina();
@@ -39,6 +40,7 @@ export default async function Org() {
         <LinkBotao href="/org/novo">Criar grupo</LinkBotao>
         <LinkBotao href="/inicio" variante="secundario">Ver meus próximos jogos</LinkBotao>
       </div>
+      <PertoDeVoce />
     </main>
   );
 }

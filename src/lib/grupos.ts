@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./supabase/admin";
 import { garantirEncontros } from "./encontros";
 import { diaDaSemana, hojeBrasilia, somarDias } from "./datas";
+import { consultarCep } from "./cep";
 
 export type Acesso = "aberto" | "fechado";
 export type Grupo = { id: string; nome: string; homologacao: boolean; token_convite: string; acesso: Acesso; modalidade: { nome: string } | null };
@@ -56,6 +57,7 @@ export type NovoGrupo = {
   horaFim: string;
   repetir?: boolean; // padrão: true (toda semana)
   acesso: Acesso;
+  cep?: string;
 };
 
 export async function criarGrupo(organizadorId: string, g: NovoGrupo) {
@@ -68,7 +70,13 @@ export async function criarGrupo(organizadorId: string, g: NovoGrupo) {
     });
     if (eM) throw eM;
     const { data: local, error: eL } = await db()
-      .from("local").insert({ grupo_id: grupo.id, nome: g.quadra, endereco: g.endereco || null }).select("id").single();
+      .from("local").insert({
+        grupo_id: grupo.id, nome: g.quadra, endereco: g.endereco || null,
+        ...(g.cep ? await (async () => {
+          const end = await consultarCep(g.cep);
+          return end ? { cep: end.cep, bairro: end.bairro || null, cidade: end.cidade, uf: end.uf, ibge: end.ibge || null } : {};
+        })() : {}),
+      }).select("id").single();
     if (eL) throw eL;
     if (g.repetir === false) {
       // Só um jogo: no próximo dia escolhido (hoje, se ainda não passou do horário).

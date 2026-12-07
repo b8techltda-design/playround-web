@@ -13,8 +13,9 @@ export default async function Home() {
     <main className="flex min-h-[85dvh] flex-col justify-center">
       <Marca className="text-5xl" />
       <p className="mt-4 max-w-xs text-lg leading-snug text-texto-2">Seu jogo da semana, organizado do convite ao ranking.</p>
-      <div className="mt-10">
+      <div className="mt-10 space-y-3">
         <LinkBotao href="/entrar">Entrar como organizador</LinkBotao>
+        <LinkBotao href="/buscar" variante="secundario">Procurar jogo perto de mim</LinkBotao>
       </div>
     </main>
   );
